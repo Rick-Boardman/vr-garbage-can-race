@@ -56,10 +56,9 @@ Peer versions match Halo: `three` 0.185.1 and `troika-three-text` 0.52.4. The pa
 
 ## Shared library pins
 
-`package.json` pins `@rb/halo` at `v0.3.19` and `@rb/arcade` at `v0.5.0`. Halo v0.3.19
-already satisfies arcade v0.5.0. Arcade v0.6.0, which declares that Halo floor, waits
-until [vr-arcade pull request 8](https://github.com/Rick-Boardman/vr-arcade/pull/8) is
-merged and tagged. `three` stays `0.185.1` and `troika-three-text` stays `0.52.4`.
+`package.json` pins `@rb/halo` at `v0.3.19` and `@rb/arcade` at `v0.6.0`. Arcade v0.6.0
+declares an optional `@rb/halo` peer of `>=0.3.18`. Halo v0.3.19 already meets that peer.
+The ride still calls the same arcade exports. `three` stays `0.185.1` and `troika-three-text` stays `0.52.4`.
 Halo still carries the settings window, the path-camera HUD, device input and the
 edge-pair ribbon `buildRibbonSurfaceGeometry`. In 0.185 `BatchedMesh.addGeometry` returns a geometry id, so
 `src/props.js` takes each instance id from `addInstance`. `index.html`'s import map names each subpath
