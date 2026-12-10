@@ -17,11 +17,12 @@
     "start": "node scripts/serve.mjs",
     "test": "node --test tests/*.test.mjs",
     "look": "node scripts/look.mjs",
+    "look:headset": "node scripts/look-headset.mjs",
     "check": "node scripts/check-imports.mjs"
   },
   "dependencies": {
     "@rb/arcade": "github:Rick-Boardman/vr-arcade#v0.5.0",
-    "@rb/halo": "github:Rick-Boardman/vr-halo#v0.3.1",
+    "@rb/halo": "github:Rick-Boardman/vr-halo#v0.3.18",
     "three": "0.185.1",
     "troika-three-text": "0.52.4"
   }

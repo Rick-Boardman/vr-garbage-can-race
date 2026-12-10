@@ -56,6 +56,30 @@ function libraryExports(lib) {
   return exportsCache.get(lib);
 }
 
+// Exact export keys win. A "*" pattern maps the remainder, including further
+// path segments, the way Node resolves "./src/*" and "./testing/*".
+function exportedTarget(exportsMap, sub) {
+  const key = sub ? `./${sub}` : ".";
+  if (typeof exportsMap[key] === "string") return exportsMap[key];
+  let best = null;
+  let bestLen = -1;
+  for (const [pattern, target] of Object.entries(exportsMap)) {
+    if (typeof pattern !== "string" || typeof target !== "string") continue;
+    const star = pattern.indexOf("*");
+    if (star < 0) continue;
+    const prefix = pattern.slice(0, star);
+    const suffix = pattern.slice(star + 1);
+    if (!key.startsWith(prefix) || !key.endsWith(suffix)) continue;
+    if (key.length < prefix.length + suffix.length) continue;
+    const rest = key.slice(prefix.length, key.length - suffix.length);
+    if (rest.split("/").includes("..")) continue;
+    if (prefix.length <= bestLen) continue;
+    best = target.replace("*", rest);
+    bestLen = prefix.length;
+  }
+  return best;
+}
+
 function checkLibrarySpecifier(file, specifier) {
   const [clean] = specifier.split("?");
   const match = /^@rb\/(halo|lattice|arcade)(?:\/(.*))?$/.exec(clean);
@@ -63,9 +87,7 @@ function checkLibrarySpecifier(file, specifier) {
   const [, lib, sub] = match;
   const exportsMap = libraryExports(lib);
   if (exportsMap === null) { report(file, `${specifier}: @rb/${lib} is not installed (run npm install)`); return; }
-  const key = sub ? `./${sub}` : ".";
-  let target = exportsMap[key];
-  if (!target && sub?.startsWith("src/") && exportsMap["./src/*"]) target = `./${sub}`;
+  const target = exportedTarget(exportsMap, sub);
   if (!target) { report(file, `${specifier}: not exported by @rb/${lib}`); return; }
   if (!fs.existsSync(path.join(root, "node_modules", "@rb", lib, target))) report(file, `${specifier}: ${target} missing in node_modules/@rb/${lib}`);
 }
