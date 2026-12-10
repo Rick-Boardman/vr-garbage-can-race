@@ -56,9 +56,9 @@ Peer versions match Halo: `three` 0.185.1 and `troika-three-text` 0.52.4. The pa
 
 ## Shared library pins
 
-`package.json` pins `@rb/halo` at `v0.3.19` and `@rb/arcade` at `v0.6.0`. Arcade v0.6.0
+`package.json` pins `@rb/halo` at `v0.3.19` and `@rb/arcade` at `v0.7.0`. Arcade v0.7.0
 declares an optional `@rb/halo` peer of `>=0.3.18`. Halo v0.3.19 already meets that peer.
-The ride still calls the same arcade exports. `three` stays `0.185.1` and `troika-three-text` stays `0.52.4`.
+`three` stays `0.185.1` and `troika-three-text` stays `0.52.4`.
 Halo still carries the settings window, the path-camera HUD, device input and the
 edge-pair ribbon `buildRibbonSurfaceGeometry`. In 0.185 `BatchedMesh.addGeometry` returns a geometry id, so
 `src/props.js` takes each instance id from `addInstance`. `index.html`'s import map names each subpath
@@ -85,12 +85,11 @@ positions. The seven slots keep `iconTexture` and `showNumber: false`.
 | `@rb/arcade/presentation` | `src/name-tag.js`, the remote-rider lifecycle in `src/remotes.js`, and the look key in `src/looks.js`. Wardrobe data stays |
 | `@rb/arcade/audio` | the unlock, master gain and voice lifecycle in `src/audio.js`. Clips, the cue plan and the crossfading loop bed stay |
 | `@rb/arcade/entry` | the chat watch, table reads, arrival and RIDERS chat adapter in `src/party.js`. The stick/pose relay socket stays |
+| `@rb/arcade/racing` | `separatePack` in `src/party.js`. The endless hill still has no laps or finish to rank |
 
 Road strips: the town samples the course and picks each strip's width, offset and lift in
 `src/town.js` (`crossSectionsAlong`), then Halo's `buildRibbonSurfaceGeometry` stitches the open
-strip. Not replaced: `separatePack` in `src/party.js`
-(rider collision is physics, which `@rb/arcade/racing` leaves to the game; the endless hill has
-no laps or finish to rank). Those are follow-up tickets.
+strip.
 
 ## Run
 

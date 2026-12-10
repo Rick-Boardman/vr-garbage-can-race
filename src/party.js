@@ -1,6 +1,7 @@
 // A party on one hill. The browser never names a topic. Sticks go up,
 // poses come down, and solo play does not open either channel.
 
+import { createPackSeparation } from "@rb/arcade/racing";
 import { FOOT_RADIUS } from "./constants.js";
 
 
@@ -126,70 +127,28 @@ export function applyGuestFace(state, command) {
   state.eject.face = face;
 }
 
-// Push overlapping riders apart along the course (s, offset). This is not
-// a camera frame: no lookAt, no yaw, no sin/cos. A frozen body (movable
-// false) stays put and the other rider takes the whole shove. Two bodies
-// with the same owner, a person and their own loose can, do not shove.
+// Arcade owns the circle solve. This keeps the game's bump and the same
+// course frame: s along the hill, offset across it. A frozen body stays
+// put. A person and their own loose can share an owner and do not shove.
+const pack = createPackSeparation({
+  radius: PACK_RADIUS,
+  stiffness: 1,
+  maxPush: Infinity,
+  timestep: 1 / 60,
+  passes: 4,
+  onContact(body) {
+    if (Number.isFinite(body.bump)) body.bump = Math.max(body.bump, 0.5);
+  },
+});
+
 export function separatePack(riders) {
   const list = riders || [];
-  for (let pass = 0; pass < 4; pass += 1) {
-    for (let i = 0; i < list.length; i += 1) {
-      for (let j = i + 1; j < list.length; j += 1) {
-        if (list[i].owner != null && list[i].owner === list[j].owner) continue;
-        const reach = radiusOf(list[i]) + radiusOf(list[j]);
-        const ds = (Number(list[j].s) || 0) - (Number(list[i].s) || 0);
-        const dOffset = (Number(list[j].offset) || 0) - (Number(list[i].offset) || 0);
-        const dist = Math.hypot(ds, dOffset);
-        if (dist >= reach) continue;
-        const alongS = dist < 1e-6 ? 1 : ds / dist;
-        const alongOffset = dist < 1e-6 ? 0 : dOffset / dist;
-        const full = reach - dist;
-        const iMoves = list[i].movable !== false;
-        const jMoves = list[j].movable !== false;
-        const shareI = iMoves && jMoves ? 0.5 : iMoves ? 1 : 0;
-        const shareJ = iMoves && jMoves ? 0.5 : jMoves ? 1 : 0;
-        if (shareI > 0) {
-          list[i].s = (Number(list[i].s) || 0) - alongS * full * shareI;
-          list[i].offset = (Number(list[i].offset) || 0) - alongOffset * full * shareI;
-          if (Number.isFinite(list[i].bump)) list[i].bump = Math.max(list[i].bump, 0.5);
-        }
-        if (shareJ > 0) {
-          list[j].s = (Number(list[j].s) || 0) + alongS * full * shareJ;
-          list[j].offset = (Number(list[j].offset) || 0) + alongOffset * full * shareJ;
-          if (Number.isFinite(list[j].bump)) list[j].bump = Math.max(list[j].bump, 0.5);
-        }
-        stopClosing(list[i], list[j], alongS, alongOffset);
-      }
-    }
-  }
+  pack.separate(list);
   return list;
 }
 
 function radiusOf(body) {
   return Number.isFinite(body?.radius) ? Number(body.radius) : PACK_RADIUS;
-}
-
-function stopClosing(left, right, alongS, alongOffset) {
-  const leftMoves = left.movable !== false;
-  const rightMoves = right.movable !== false;
-  if (!leftMoves && !rightMoves) return;
-  const relS = (Number(right.speed) || 0) - (Number(left.speed) || 0);
-  const relOffset = (Number(right.latVel) || 0) - (Number(left.latVel) || 0);
-  const closing = relS * alongS + relOffset * alongOffset;
-  if (closing >= 0) return;
-  if (leftMoves && rightMoves) {
-    const half = -closing / 2;
-    addCourseVel(left, -alongS * half, -alongOffset * half);
-    addCourseVel(right, alongS * half, alongOffset * half);
-    return;
-  }
-  if (leftMoves) addCourseVel(left, alongS * closing, alongOffset * closing);
-  else addCourseVel(right, -alongS * closing, -alongOffset * closing);
-}
-
-function addCourseVel(body, alongS, alongOffset) {
-  body.speed = (Number(body.speed) || 0) + alongS;
-  body.latVel = (Number(body.latVel) || 0) + alongOffset;
 }
 
 // Circles bound to one ride. A seated rider is one can. A rider who hopped
