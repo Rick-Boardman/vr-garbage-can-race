@@ -42,7 +42,6 @@ import { releasedLook, tumbleLook, undoTouchYaw } from "./look.js";
 import { createMaterials } from "./materials.js";
 import { createProps } from "./props.js";
 import { createRider } from "./rider.js";
-import { nearestSceneHitDistance } from "./scene-ray.js";
 import { checkRibbonFacesUp, createTown } from "./town.js";
 import { VIEWS, referencePitch, referenceYaw, viewIndexFor, vrFootAnchor, vrPresentRig, vrViewAnchor } from "./views.js";
 import { createOrientationInput } from "@rb/halo/input";
@@ -441,27 +440,11 @@ sound.attach(renderer);
 api.audio = () => sound.status();
 const { scene, camera } = boot;
 hudSystem = boot.hudSystem;
-const sceneRaycaster = new THREE.Raycaster();
-// Headset HUD materials test depth and write none. The nearest road or town
-// mesh along the pointer yields the trigger; the HUD root is not part of that
-// test. Hand-height steering reads controller positions, so a yielded trigger
-// still steers, and a hotbar slot still wins when the bar is the nearer hit.
-function sceneRayDistance(origin, direction) {
-  return nearestSceneHitDistance(
-    sceneRaycaster,
-    origin,
-    direction,
-    town?.raycastTargets?.() ?? [],
-    hudSystem?.hud?.root ?? null,
-  );
-}
-hudSystem.setXrSceneRayTest(sceneRayDistance);
 api.renderer = renderer;
 api.scene = scene;
 api.camera = camera;
 api.hudSystem = hudSystem;
 api.quality = quality;
-api.sceneRayDistance = sceneRayDistance;
 player = boot.rig.player;
 playerYaw = boot.rig.playerYaw;
 head = boot.rig.head;
@@ -1887,7 +1870,6 @@ function mountLobby() {
 if (wantsSolo(window.location.search)) rideAlone();
 else mountLobby();
 window.addEventListener("pagehide", () => {
-  hudSystem?.setXrSceneRayTest?.(null);
   partyClient.stop();
   magnaLobby?.destroy();
 });

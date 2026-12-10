@@ -2425,30 +2425,5 @@ export function createTown(THREE, scene, materials, props) {
     }
   }
 
-  // Road ribbons live on the chunk roots. People, animals and traffic are the
-  // draw batches parented on the scene. A headset ray uses this list and
-  // leaves the HUD root out.
-  function raycastTargets() {
-    const targets = [];
-    const seen = new Set();
-    const add = (object) => {
-      if (!object || seen.has(object)) return;
-      seen.add(object);
-      targets.push(object);
-    };
-    for (const chunk of chunks.values()) {
-      add(chunk.root);
-      const draws = chunk.root?.userData?.draws;
-      if (typeof draws?.meshes === "function") {
-        for (const mesh of draws.meshes()) add(mesh);
-      }
-    }
-    if (typeof trafficDraws.meshes === "function") {
-      for (const mesh of trafficDraws.meshes()) add(mesh);
-    }
-    for (const car of cars) add(car.mesh);
-    return targets;
-  }
-
-  return { update, clear, noteHits, fleet: () => packTraffic(cars), raycastTargets };
+  return { update, clear, noteHits, fleet: () => packTraffic(cars) };
 }

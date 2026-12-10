@@ -1,7 +1,7 @@
-// Emulated headset: Enter VR through Halo's HUD, HUD materials test depth and
-// write none, a nearer town mesh takes the trigger, and the hotbar still gets
-// it when the bar is the nearer hit. Lowering one controller still steers.
-// A narrow viewer keeps the hotbar centred. Not a physical headset.
+// Emulated headset: Enter VR through Halo's HUD. The HUD stays on its own sphere:
+// materials do not depth-test and write none, and the CAM slot still takes the
+// trigger when a nearer world hit is reported. Lowering one controller still
+// steers. A narrow viewer keeps the hotbar centred. Not a physical headset.
 //
 //   npm i --no-save playwright@1.65.1 iwer@2.8.0
 //   npx playwright install chromium
@@ -115,9 +115,19 @@ try {
     });
     return { count, writes, tests };
   });
-  if (!(depth.count > 0 && depth.writes === 0 && depth.tests === depth.count)) {
+  if (!(depth.count > 0 && depth.writes === 0 && depth.tests === 0)) {
     fail("HUD depth", JSON.stringify(depth));
   }
+  const hudShown = await page.evaluate(() => {
+    const hud = globalThis.__garbageCanRace.hudSystem.hud;
+    const bar = hud.ui.windows.hotbar;
+    const slot = hud.objects.hotbarSlots?.[0]?.bg;
+    return {
+      shown: !!bar && !bar.hidden && Number(bar.y) > -1000,
+      slotVisible: slot?.visible === true,
+    };
+  });
+  if (!hudShown.shown || !hudShown.slotVisible) fail("HUD visible", JSON.stringify(hudShown));
 
   async function slotPoint() {
     const slot = await hotbarSlotPoint(page, runtime, /cycle camera/i);
@@ -167,28 +177,7 @@ try {
     fail("brake", `${error.message} state ${JSON.stringify(state)}`);
   }
 
-  async function rayGap(slotWorld) {
-    return page.evaluate(async (slotWorld) => {
-      const THREE = await import("three");
-      const { renderer, sceneRayDistance } = globalThis.__garbageCanRace;
-      const ray = renderer.xr.getController(1);
-      ray.updateWorldMatrix(true, false);
-      const from = ray.getWorldPosition(new THREE.Vector3());
-      const at = new THREE.Vector3(slotWorld.x, slotWorld.y, slotWorld.z);
-      const direction = at.clone().sub(from);
-      const slotDistance = direction.length();
-      if (!(slotDistance > 1e-4)) return { distance: null, slotDistance };
-      direction.multiplyScalar(1 / slotDistance);
-      const distance = sceneRayDistance(from, direction);
-      return { distance, slotDistance };
-    }, slotWorld);
-  }
-
   await aimNearSlot(0.35);
-  await frames(page, 3);
-  const openGap = await rayGap(await slotPoint());
-  const barIsNearer = openGap.distance == null || openGap.distance > openGap.slotDistance + 0.02;
-  if (!barIsNearer) fail("clear shot", JSON.stringify(openGap));
   await frames(page, 4);
   const hover = await page.evaluate(async () => {
     const THREE = await import("three");
@@ -216,59 +205,34 @@ try {
     fail("aim", `controller is not on the hotbar ${JSON.stringify(hover)}`);
   }
 
-  // Plant a town mesh on the ray Halo is testing, closer than the panel.
+  // An opaque box sits between the controller and the panel, and the scene ray
+  // reports that hit. The panel stays the trigger's target.
   await page.evaluate(async () => {
     const THREE = await import("three");
-    const { scene, hudSystem, sceneRayDistance } = globalThis.__garbageCanRace;
-    const chunk = scene.children.find((child) => typeof child.name === "string" && child.name.startsWith("chunk-"));
-    if (!chunk) throw new Error("no town chunk");
-    const marker = new THREE.Mesh(
-      new THREE.BoxGeometry(0.06, 0.06, 0.06),
-      new THREE.MeshBasicMaterial({ color: 0xe2b84a }),
+    const { scene, camera, hudSystem } = globalThis.__garbageCanRace;
+    const box = new THREE.Mesh(
+      new THREE.BoxGeometry(1.2, 1.2, 0.08),
+      new THREE.MeshBasicMaterial({ color: 0xff00aa }),
     );
-    marker.name = "scene-ray-marker";
-    chunk.add(marker);
-    const point = new THREE.Vector3();
-    const direction = new THREE.Vector3();
-    globalThis.__sceneRayDebug = [];
-    hudSystem.setXrSceneRayTest((origin, dir) => {
-      let placed = false;
-      direction.set(dir.x, dir.y, dir.z);
-      if (direction.lengthSq() > 1e-8) {
-        direction.normalize();
-        // Just in front of the controller, clear of the ray origin, and before a panel.
-        point.set(origin.x, origin.y, origin.z).addScaledVector(direction, 0.2);
-        chunk.updateWorldMatrix(true, false);
-        marker.position.copy(chunk.worldToLocal(point));
-        marker.updateWorldMatrix(true, false);
-        placed = true;
-      }
-      const distance = sceneRayDistance(origin, dir);
-      if (globalThis.__sceneRayDebug.length < 8) {
-        globalThis.__sceneRayDebug.push({ placed, distance });
-      }
-      return distance;
-    });
+    box.name = "hud-occluder";
+    const origin = camera.getWorldPosition(new THREE.Vector3());
+    const forward = camera.getWorldDirection(new THREE.Vector3());
+    box.position.copy(origin).addScaledVector(forward, 0.45);
+    box.lookAt(origin.clone().add(forward));
+    scene.add(box);
+    hudSystem.setXrSceneRayTest(() => 0.05);
   });
-  const heldView = await page.evaluate(() => globalThis.__garbageCanRace.getState().viewId);
+  await frames(page, 3);
+  const before = await page.evaluate(() => globalThis.__garbageCanRace.getState().viewId);
   await pullTrigger(page);
   await frames(page, 4);
-  const yielded = await page.evaluate(() => globalThis.__garbageCanRace.getState().viewId);
-  if (yielded !== heldView) {
-    const debug = await page.evaluate(() => globalThis.__sceneRayDebug ?? null);
-    fail("yielded trigger", `view ${heldView} -> ${yielded} ray ${JSON.stringify(debug)}`);
-  }
-  await page.evaluate(() => {
-    const { scene, hudSystem, sceneRayDistance } = globalThis.__garbageCanRace;
-    scene.getObjectByName("scene-ray-marker")?.removeFromParent();
-    hudSystem.setXrSceneRayTest(sceneRayDistance);
+  const after = await page.evaluate(() => globalThis.__garbageCanRace.getState().viewId);
+  if (after === before) fail("hotbar trigger", `view stayed ${before} with a nearer world hit reported`);
+  const stillShown = await page.evaluate(() => {
+    const bar = globalThis.__garbageCanRace.hudSystem.hud.ui.windows.hotbar;
+    return !!bar && !bar.hidden && Number(bar.y) > -1000;
   });
-  await frames(page, 4);
-  const restored = await page.evaluate(() => globalThis.__garbageCanRace.getState().viewId);
-  await pullTrigger(page);
-  await frames(page, 4);
-  const afterRestore = await page.evaluate(() => globalThis.__garbageCanRace.getState().viewId);
-  if (afterRestore === restored) fail("hotbar trigger", `view stayed ${restored} after the nearer hill moved aside`);
+  if (!stillShown) fail("HUD visible", "hotbar left the view after the world hit");
 
   const steerFrom = await page.evaluate(() => globalThis.__garbageCanRace.getState());
   await page.evaluate(async () => {
@@ -310,7 +274,7 @@ try {
   const left = await page.evaluate(() => globalThis.__garbageCanRace.renderer.xr.isPresenting);
   if (left) fail("exit", "still presenting");
   if (errors.length) fail("page errors", errors.join("\n"));
-  console.log("look:headset ok depth writes 0, hotbar nearer, town yields, hands steer");
+  console.log("look:headset ok HUD on top, CAM takes the trigger, hands steer");
 } finally {
   if (browser) await browser.close();
   server.kill();

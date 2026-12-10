@@ -56,7 +56,7 @@ Peer versions match Halo: `three` 0.185.1 and `troika-three-text` 0.52.4. The pa
 
 ## Shared library pins
 
-`package.json` pins `@rb/halo` at `v0.3.18` and `@rb/arcade` at `v0.5.0`. Halo v0.3.18
+`package.json` pins `@rb/halo` at `v0.3.19` and `@rb/arcade` at `v0.5.0`. Halo v0.3.19
 already satisfies arcade v0.5.0. Arcade v0.6.0, which declares that Halo floor, waits
 until [vr-arcade pull request 8](https://github.com/Rick-Boardman/vr-arcade/pull/8) is
 merged and tagged. `three` stays `0.185.1` and `troika-three-text` stays `0.52.4`.
@@ -69,12 +69,11 @@ edge-pair ribbon `buildRibbonSurfaceGeometry`. In 0.185 `BatchedMesh.addGeometry
 With this pin, footer `actionButtonText` labels are centred, a narrow viewer reanchors
 windows (a hotbar that no longer fits grows rows), and a dock status string that does
 not fit is truncated with an ellipsis. `renderHudFrame` ticks quality calibration, and
-that calibration pauses while a headset is presenting. In a headset, HUD materials
-test scene depth and write none. `src/main.js` registers `hudSystem.setXrSceneRayTest`
-over the road and town meshes and leaves `hudSystem.hud.root` out, so a nearer hill
-takes the trigger. Hand-height steering reads controller positions, so a yielded
-trigger still steers. A hotbar slot still receives the trigger when the bar is the
-nearer hit. The seven slots keep `iconTexture` and `showNumber: false`.
+that calibration pauses while a headset is presenting. The headset HUD stays on its
+own sphere: materials do not test scene depth and write none, so a nearer hill does
+not hide a panel. A controller ray that hits a panel takes the trigger.
+`setXrSceneRayTest` is accepted and ignored. Hand-height steering reads controller
+positions. The seven slots keep `iconTexture` and `showNumber: false`.
 `hudSystem.syncHotbarWindowSize()` still runs after `renderHudFrame`.
 `src/town.js` still calls `buildRibbonSurfaceGeometry(edgePairs, { closed })`.
 
@@ -183,7 +182,7 @@ Magna handoff/arrival lifecycle through `@rb/arcade/entry`, terminal arrival fai
 
 `npm run look` is an optional headless pass. It needs the `playwright` package and Chromium (`npx playwright install chromium`). It is not installed by `npm install`.
 
-`npm run look:headset` is an optional emulated-headset pass (Meta's Immersive Web Emulator through `@rb/halo/testing/emulated-headset.mjs`). It needs `playwright`, `iwer`, and Chromium. It is not a physical headset. It checks that HUD materials test depth and write none, that a nearer town mesh takes the trigger, that a hotbar slot still receives it when the bar is nearer, and that lowering one controller still steers.
+`npm run look:headset` is an optional emulated-headset pass (Meta's Immersive Web Emulator through `@rb/halo/testing/emulated-headset.mjs`). It needs `playwright`, `iwer`, and Chromium. It is not a physical headset. It checks that HUD materials do not test depth and write none, that the hotbar stays visible and the CAM slot still takes the trigger when a nearer world hit is reported, and that lowering one controller still steers.
 
 ## Layout
 

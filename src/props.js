@@ -2094,15 +2094,7 @@ export function createProps(THREE, materials) {
       pending.length = 0;
     }
 
-    function meshes() {
-      const list = [];
-      for (const bucket of sets.values()) {
-        if (bucket.mesh) list.push(bucket.mesh);
-      }
-      return list;
-    }
-
-    return { adopt, finish, sync, dispose, reset, meshes };
+    return { adopt, finish, sync, dispose, reset };
   }
 
   return {
