@@ -440,6 +440,11 @@ sound.attach(renderer);
 api.audio = () => sound.status();
 const { scene, camera } = boot;
 hudSystem = boot.hudSystem;
+api.renderer = renderer;
+api.scene = scene;
+api.camera = camera;
+api.hudSystem = hudSystem;
+api.quality = quality;
 player = boot.rig.player;
 playerYaw = boot.rig.playerYaw;
 head = boot.rig.head;
@@ -1834,6 +1839,9 @@ function hideSplash() {
 }
 
 window.addEventListener("resize", () => {
+  // Three ignores a size change while a headset is presenting and warns.
+  // The headset owns the framebuffer until the session ends.
+  if (renderer?.xr?.isPresenting) return;
   camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight, false);

@@ -56,12 +56,26 @@ Peer versions match Halo: `three` 0.185.1 and `troika-three-text` 0.52.4. The pa
 
 ## Shared library pins
 
-`package.json` pins `@rb/halo` at `v0.3.1` and `@rb/arcade` at `v0.5.0`. Halo v0.3.1 carries
-the settings window (v0.2.6), the path-camera HUD (v0.2.7), device input (v0.2.8) and the edge-pair
-ribbon `buildRibbonSurfaceGeometry` (v0.3.1), and peers exactly Three.js 0.185.1. In 0.185 `BatchedMesh.addGeometry` returns a geometry id, so
+`package.json` pins `@rb/halo` at `v0.3.19` and `@rb/arcade` at `v0.5.0`. Halo v0.3.19
+already satisfies arcade v0.5.0. Arcade v0.6.0, which declares that Halo floor, waits
+until [vr-arcade pull request 8](https://github.com/Rick-Boardman/vr-arcade/pull/8) is
+merged and tagged. `three` stays `0.185.1` and `troika-three-text` stays `0.52.4`.
+Halo still carries the settings window, the path-camera HUD, device input and the
+edge-pair ribbon `buildRibbonSurfaceGeometry`. In 0.185 `BatchedMesh.addGeometry` returns a geometry id, so
 `src/props.js` takes each instance id from `addInstance`. `index.html`'s import map names each subpath
 (`@rb/halo/hud`, `/input`, `/ui`, `/curve-surface`, and `@rb/arcade/audio`, `/presentation`,
 `/course`, `/racing`, `/entry`) inside `node_modules`.
+
+With this pin, footer `actionButtonText` labels are centred, a narrow viewer reanchors
+windows (a hotbar that no longer fits grows rows), and a dock status string that does
+not fit is truncated with an ellipsis. `renderHudFrame` ticks quality calibration, and
+that calibration pauses while a headset is presenting. The headset HUD stays on its
+own sphere: materials do not test scene depth and write none, so a nearer hill does
+not hide a panel. A controller ray that hits a panel takes the trigger.
+`setXrSceneRayTest` is accepted and ignored. Hand-height steering reads controller
+positions. The seven slots keep `iconTexture` and `showNumber: false`.
+`hudSystem.syncHotbarWindowSize()` still runs after `renderHudFrame`.
+`src/town.js` still calls `buildRibbonSurfaceGeometry(edgePairs, { closed })`.
 
 | Module | What it replaced here |
 | --- | --- |
@@ -167,6 +181,8 @@ Tests in `tests/` cover the hill, controls, collisions, VR rig, HUD chat and
 Magna handoff/arrival lifecycle through `@rb/arcade/entry`, terminal arrival failure and the relay.
 
 `npm run look` is an optional headless pass. It needs the `playwright` package and Chromium (`npx playwright install chromium`). It is not installed by `npm install`.
+
+`npm run look:headset` is an optional emulated-headset pass (Meta's Immersive Web Emulator through `@rb/halo/testing/emulated-headset.mjs`). It needs `playwright`, `iwer`, and Chromium. It is not a physical headset. It checks that HUD materials do not test depth and write none, that the hotbar stays visible and the CAM slot still takes the trigger when a nearer world hit is reported, and that lowering one controller still steers.
 
 ## Layout
 
