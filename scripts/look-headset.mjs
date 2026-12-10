@@ -234,10 +234,16 @@ try {
   });
   if (!stillShown) fail("HUD visible", "hotbar left the view after the world hit");
 
-  const steerFrom = await page.evaluate(() => globalThis.__garbageCanRace.getState());
-  await page.evaluate(async () => {
+  // Aiming at the hotbar moves a controller, and that height is ride input, so
+  // the can is already among cars. A wall-clock sleep would then count a
+  // varying number of steps, because the frame delta is capped at 50ms, and a
+  // contact in that window shoves the offset. Restart on the open start and
+  // steer for a fixed run of 1/60s steps.
+  const steerMark = await page.evaluate(async () => {
     const THREE = await import("three");
-    const { camera, renderer } = globalThis.__garbageCanRace;
+    const game = globalThis.__garbageCanRace;
+    game.newHill(7);
+    const { camera, renderer } = game;
     const device = globalThis.__haloEmulatedHeadset;
     const head = camera.getWorldPosition(new THREE.Vector3());
     const place = (index, x, y) => {
@@ -251,8 +257,11 @@ try {
     const right = place(1, 0.25, 0.05);
     device.controllers.left.position.set(left.x, left.y, left.z);
     device.controllers.right.position.set(right.x, right.y, right.z);
+    game.fixedDt = 1 / 60;
+    return game.stepCount;
   });
-  await frames(page, 6);
+  const steerSteps = 36;
+  await page.waitForFunction((mark) => globalThis.__garbageCanRace.stepCount >= mark, steerMark + 8, { timeout: 20000 });
   const hands = await page.evaluate(async () => {
     const THREE = await import("three");
     const { renderer, camera } = globalThis.__garbageCanRace;
@@ -260,11 +269,16 @@ try {
     return { left: y(0), right: y(1), head: camera.getWorldPosition(new THREE.Vector3()).y };
   });
   if (!(hands.left < hands.right - 0.2)) fail("hand height", JSON.stringify(hands));
-  await page.waitForTimeout(900);
-  const steered = await page.evaluate(() => globalThis.__garbageCanRace.getState());
+  await page.waitForFunction((mark) => globalThis.__garbageCanRace.stepCount >= mark, steerMark + steerSteps, { timeout: 20000 });
+  const steered = await page.evaluate(() => {
+    const game = globalThis.__garbageCanRace;
+    const state = game.getState();
+    game.fixedDt = 0;
+    return state;
+  });
   if (steered.source !== "vr") fail("hand steering", `source ${steered.source}`);
-  if (!(steered.offset < steerFrom.offset - 0.3)) {
-    fail("hand steering", `offset ${steerFrom.offset} -> ${steered.offset} hands ${JSON.stringify(hands)}`);
+  if (!(steered.offset < -0.3)) {
+    fail("hand steering", `offset 0 -> ${steered.offset} s ${steered.s} crashes ${steered.crashes} hands ${JSON.stringify(hands)}`);
   }
 
   const phaseAtExit = await page.evaluate(() => globalThis.__garbageCanRace.quality?.phase ?? null);
@@ -274,7 +288,7 @@ try {
   const left = await page.evaluate(() => globalThis.__garbageCanRace.renderer.xr.isPresenting);
   if (left) fail("exit", "still presenting");
   if (errors.length) fail("page errors", errors.join("\n"));
-  console.log("look:headset ok HUD on top, CAM takes the trigger, hands steer");
+  console.log(`look:headset ok HUD on top, CAM takes the trigger, hands steer offset ${steered.offset.toFixed(2)}`);
 } finally {
   if (browser) await browser.close();
   server.kill();

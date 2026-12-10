@@ -197,6 +197,10 @@ const api = {
   },
   cycleView,
   newHill,
+  // The headset probe sets a positive fixedDt so one check is a known number
+  // of steps. Play leaves it at 0 and uses the frame delta.
+  fixedDt: 0,
+  stepCount: 0,
 };
 globalThis.__garbageCanRace = api;
 for (const error of [...api.frameErrors, ...api.ribbonErrors]) console.error(error);
@@ -1648,7 +1652,9 @@ function noteFrame() {
 
 function tick({ dt }) {
   noteFrame();
-  tickBody(dt);
+  api.stepCount += 1;
+  const fixed = Number(api.fixedDt);
+  tickBody(fixed > 0 ? fixed : dt);
 }
 
 function noteExtremeHit() {
