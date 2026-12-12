@@ -366,6 +366,36 @@ const canvas = document.getElementById("c");
 let look = null;
 let town = null;
 let rider = null;
+let scrape;
+function createScrape() {
+  const mesh = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ fog: false }), 26);
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  const shard = new THREE.Object3D();
+  const hot = new THREE.Color(0xfff99b), cool = new THREE.Color(0xff5808);
+  const tint = new THREE.Color();
+  function update(time, speed, slide, scale) {
+    const force = Math.min(1, (speed - 6) * .043 + Math.abs(slide) * .085);
+    mesh.visible = force > .045;
+    if (!mesh.visible) return;
+    mesh.count = Math.ceil(force * 26);
+    for (let i = 0; i < mesh.count; i++) {
+      const t = (time * (3.3 + (i % 5) * .54) + i * .618) % 1;
+      const side = Math.abs(slide) > 2 ? Math.sign(slide) : i % 2 ? 1 : -1;
+      const kick = .06 + (i % 7) * .027;
+      shard.position.set(side * (.26 * scale + t * (.16 + .28 * Math.abs(Math.sin(i)))),
+        .034 + 4 * kick * t * (1 - t), .32 * scale + t * (.52 + force * .7));
+      shard.rotation.set((2 * t - 1) * kick * 3, side * .33, 0);
+      shard.scale.set(.009, .012, (.046 + .098 * force) * (1 - t));
+      shard.updateMatrix();
+      mesh.setMatrixAt(i, shard.matrix);
+      mesh.setColorAt(i, tint.copy(hot).lerp(cool, t));
+    }
+    mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
+  }
+  return { mesh, update };
+}
 let materials = null;
 let startLine = null;
 let rideProps = null;
@@ -446,6 +476,8 @@ const boot = createSceneHudBootstrap({
   },
   configureRenderer(next) {
     next.toneMapping = THREE.NoToneMapping;
+    next.shadowMap.enabled = !window.matchMedia("(pointer: coarse)").matches;
+    next.shadowMap.type = THREE.PCFShadowMap;
     // A 2x framebuffer is four times the pixels. That alone keeps a 144 Hz
     // panel from reaching 144 once the street is cheap enough to draw.
     next.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1));
@@ -456,6 +488,8 @@ const boot = createSceneHudBootstrap({
     daylight = createDaylight(THREE, scene);
     const firstLook = lobby.look();
     rider = createRider(THREE, materials, rideProps, firstLook);
+    scrape = createScrape();
+    rider.root.add(scrape.mesh);
     wornKey = lookKey(firstLook);
     scene.add(rider.root);
     scraps = createExtremeScraps(THREE);
@@ -874,6 +908,9 @@ function placeWorld(presenting) {
     );
   }
   rider.animate(elapsed);
+  if (!ejected && meshHop < .025 && view.showPerson && rider.scrapeScale) {
+    scrape.update(elapsed, ride.speed, ride.latVel, rider.scrapeScale);
+  } else scrape.mesh.visible = false;
 
   if (presenting) {
     const sensed = Number(renderer?.xr?.getCamera?.()?.position?.y);
@@ -947,6 +984,7 @@ function placeWorld(presenting) {
     fitHudToCamera();
   }
 
+  daylight.sun.castShadow = renderer.shadowMap.enabled && !presenting;
   const lighting = daylight.apply(course, ride.s, player.position);
   materials.syncNight(lighting.night);
 }
@@ -1153,6 +1191,7 @@ function wearLook() {
   rider.dispose?.();
   old.removeFromParent();
   rider = createRider(THREE, materials, rideProps, next);
+  rider.root.add(scrape.mesh);
   rider.root.position.copy(position);
   rider.root.quaternion.copy(quaternion);
   rider.root.scale.copy(scale);

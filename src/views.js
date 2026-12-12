@@ -3,7 +3,7 @@ import * as THREE from "three";
 // Selection order. The first view is outside the can. First person is third.
 // Local camera offsets use the rig frame: +x right, +y up, +z behind.
 export const VIEWS = [
-  { id: "close", name: "just behind", pivot: 0.72, cam: [0.85, 1.45, 3.35], pitch: -0.32, showPerson: true },
+  { id: "close", name: "just behind", pivot: 0.72, cam: [0.67, 1.17, 2.78], pitch: -0.28, showPerson: true },
   { id: "far", name: "way back", pivot: 0.9, cam: [0, 4.8, 9.1], pitch: -0.42, showPerson: true },
   { id: "first", name: "first person", pivot: 1.62, cam: [0, 0, 0.12], pitch: -0.22, showPerson: false },
 ];

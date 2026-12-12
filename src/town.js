@@ -1169,11 +1169,13 @@ export function createTown(THREE, scene, materials, props) {
     const crossB = sampleCourse(course, crossS + 4.2);
     const bend = Math.abs(wrapAngle(crossA.psi - crossB.psi));
     if (theme !== "country" && theme !== "forest" && bend < 0.12 && Math.abs(crossS - START_S) > 14 && (crossA.fork?.median || 0) < 0.3) {
-      for (let stripe = 0; stripe < 4; stripe += 1) {
-        const sample = sampleCourse(course, crossS + stripe * 1.05);
+      const sample = sampleCourse(course, crossS + 2.1);
+      // Each painted bar follows the slope and stops short of the curb.
+      const bars = Math.floor((sample.halfWidth - .75) / 1.06);
+      for (let i = 1; i <= bars; i++) {
         for (const side of [-1, 1]) {
-          const band = mark(sample.halfWidth * 0.48, 0.04, 0.3, white);
-          place(root, band, sample, side * sample.halfWidth * 0.46, 0.05, sample);
+          const band = mark(.61, .021, 3.05, white);
+          place(root, band, sample, side * i * 1.06, .058, sample);
         }
       }
     }

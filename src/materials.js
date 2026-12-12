@@ -96,7 +96,7 @@ export function createMaterials(THREE) {
     return canvasTexture((ctx, width, height) => {
       ctx.fillStyle = `#${base.toString(16).padStart(6, "0")}`;
       ctx.fillRect(0, 0, width, height);
-      const floors = 8;
+      const floors = 5;
       const cols = 4;
       const marginX = 10;
       const marginY = 12;
@@ -105,13 +105,21 @@ export function createMaterials(THREE) {
       for (let floor = 0; floor < floors; floor += 1) {
         for (let col = 0; col < cols; col += 1) {
           const lit = ((salt * 17 + floor * 5 + col * 3) % 100) / 100 < litChance;
-          ctx.fillStyle = lit ? "#ffe7a8" : "#243846";
-          ctx.fillRect(
-            marginX + col * cellW + cellW * 0.18,
-            marginY + floor * cellH + cellH * 0.22,
-            cellW * 0.64,
-            cellH * 0.52,
-          );
+          const x = marginX + col * cellW + cellW * .19;
+          const y = marginY + floor * cellH + cellH * .17;
+          const w = cellW * .62, h = cellH * .62;
+          ctx.fillStyle = "#62372c66";
+          ctx.fillRect(x - 1, y + 2, w + 6, h + 6);
+          ctx.fillStyle = "#ffebca";
+          ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+          ctx.fillStyle = lit ? "#ffd791" : "#314061";
+          ctx.fillRect(x, y, w, h);
+          ctx.fillStyle = lit ? "#fff2bf" : "#607aa0";
+          ctx.fillRect(x + 1, y + 3, w - 2, h * .44);
+          ctx.fillStyle = "#f7dbac";
+          ctx.fillRect(x - 3, y + h, w + 6, 3);
+          ctx.fillRect(x + w * .48, y, 1, h);
+          ctx.fillRect(x, y + h * .48, w, 1.5);
         }
       }
     }, key, 128, 256);
@@ -167,9 +175,9 @@ export function createMaterials(THREE) {
 
   function syncNight(amount) {
     const night = Math.max(0, Math.min(1, amount));
-    headlight.emissiveIntensity = 0.25 + night * 0.9;
+    headlight.emissiveIntensity = 0.69 + night * 0.55;
     taillight.emissiveIntensity = 0.3 + night * 0.8;
-    bulb.emissiveIntensity = 0.15 + night * 1.1;
+    bulb.emissiveIntensity = 0.72 + night * .58;
   }
 
   return {

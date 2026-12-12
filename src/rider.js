@@ -64,6 +64,7 @@ export function createRider(THREE, materials, props, look = null) {
   const nameTag = createNameTag(THREE, { name: "rider-name", format: cleanName, createCanvas: nameCanvas });
   let nameText = "";
   root.add(can, person, shadow, nameTag.object);
+  can.traverse(obj => { if (obj.isMesh) obj.castShadow = true; });
   if (logoMount) {
     // Same scale as the shell, without inheriting its roll.
     logoMount.scale.copy(can.scale);
@@ -120,7 +121,7 @@ export function createRider(THREE, materials, props, look = null) {
     parkLogo(tilt);
     parkFeature(tilt);
     person.position.set(0, seatedPersonY(), 0);
-    person.rotation.set(0, 0, 0);
+    person.rotation.set(0, bank * .5, bank * .23);
     person.userData.pose = "ride";
     person.visible = showPerson;
     shadow.position.set(0, 0.04, 0);
@@ -209,6 +210,7 @@ export function createRider(THREE, materials, props, look = null) {
 
   function dispose() {
     nameTag.dispose();
+    person.getObjectByName("race-suit")?.skeleton.dispose();
     feature?.traverse((obj) => {
       obj.skeleton?.dispose();
       if (obj.geometry && !obj.geometry.userData.shared) obj.geometry.dispose();
@@ -216,7 +218,8 @@ export function createRider(THREE, materials, props, look = null) {
     });
   }
 
-  return { root, place, placeApart, animate, person, setName, setTuck, dispose };
+  const scrapeScale = look?.canMaterial === "rubber" || look?.canShape === "barrel" ? 0 : canScale;
+  return { root, scrapeScale, place, placeApart, animate, person, setName, setTuck, dispose };
 }
 
 function listedHex(list, key, value) {
@@ -362,6 +365,32 @@ function own(material) {
   return material;
 }
 
+// Local coordinates keep the zinc grain and pressed vertical seams on
+// the rotating wall. The rolled lip and handles stay polished.
+function galvanized(shader) {
+  shader.vertexShader = "varying vec3 tinPoint;\n" + shader.vertexShader.replace(
+    "#include <begin_vertex>", "#include <begin_vertex>\ntinPoint = position;");
+  shader.fragmentShader = "varying vec3 tinPoint;\n" + shader.fragmentShader.replace(
+    "#include <color_fragment>", `#include <color_fragment>
+      float y = tinPoint.y;
+      float az = atan(tinPoint.x, tinPoint.z + .00001);
+      float panel = az * 4.4563384;
+      float seam = abs(fract(panel)-.5);
+      float edge = smoothstep(.39,.47,seam);
+      vec2 cell = floor(vec2(az * 115., y * 240.));
+      float grain = fract(52.982 * fract(dot(cell, vec2(.06711056,.00583715))));
+      float zinc = .57 + .105*cos(floor(panel)*3.7) + (grain-.5)*.126;
+      zinc += .22*(1.-smoothstep(.0,.011,abs(y-.083)));
+      zinc += edge*(fract(panel)<.5 ? -.27 : .29);
+      float wall = step(.052,y)*(1.-step(.93,y))*step(length(tinPoint.xz),.482);
+      vec3 steel = vec3(.92,.91,.93)*mix(.91,zinc,wall);
+      diffuseColor.rgb = gl_FrontFacing ? steel : steel*.24;
+    `).replace("#include <opaque_fragment>", `
+      float glint = pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+      outgoingLight += diffuseColor.rgb*(.29+.18*cos(az*4.) + .08*sin(az*9.) + .36*glint);
+      #include <opaque_fragment>`);
+}
+
 function shellMesh(THREE, materials, look, shape) {
   const data = CAN_SHELLS[shape];
   let geometry = shellGeometry.get(shape);
@@ -373,7 +402,7 @@ function shellMesh(THREE, materials, look, shape) {
     shellGeometry.set(shape, geometry);
   }
   const rubber = look?.canMaterial === "rubber";
-  // The swatch colors the shell. A look with no can keeps the gray metal.
+  // Metal uses the swatch on its band. Rubber is dyed throughout.
   // Clone before DoubleSide so the cached material stays single-sided.
   const color = look?.can != null ? Number(look.can) : (rubber ? 0x2f7d4a : 0x9aa3a8);
   const shared = rubber
@@ -381,6 +410,7 @@ function shellMesh(THREE, materials, look, shape) {
     : materials.standard(color, { flat: false, roughness: 0.38, metalness: 0.72 });
   const material = own(shared.clone());
   material.side = THREE.DoubleSide;
+  if (!rubber) material.onBeforeCompile = galvanized;
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = `can-${shape}`;
   return mesh;
@@ -398,12 +428,16 @@ function hoopHex(hex) {
 function addColorBand(can, THREE, materials, look, shape) {
   const sharedBand = materials.lambert(0x2f7d4a, { flat: false, side: THREE.DoubleSide });
   const bandMaterial = look?.can == null ? sharedBand : own(sharedBand.clone());
-  if (look?.can != null) bandMaterial.color.setHex(hoopHex(Number(look.can)));
+  if (look?.can != null) {
+    const paint = Number(look.can);
+    bandMaterial.color.setHex(look.canMaterial === "rubber" ? hoopHex(paint) : paint);
+    if (look.canMaterial !== "rubber") bandMaterial.emissive.copy(bandMaterial.color).multiplyScalar(.28);
+  }
   let band;
   if (shape === "square") {
     band = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.12, 0.9), bandMaterial);
   } else if (shape === "round") {
-    band = new THREE.Mesh(new THREE.CylinderGeometry(0.49, 0.49, 0.12, 28, 1, true), bandMaterial);
+    band = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.446, 0.145, 48, 1, true), bandMaterial);
   } else {
     const shell = CAN_SHELLS[shape];
     band = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.12, 28, 1, true), bandMaterial);

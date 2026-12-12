@@ -401,7 +401,7 @@ test("the local can stays green and a remote can clones its band", () => {
   assert.equal(localBand.material.color.getHex(), 0x2f7d4a);
   assert.notEqual(remoteBand.material, localBand.material);
   assert.equal(shellHex(remote), 0xc23b3b);
-  assert.notEqual(remoteBand.material.color.getHex(), 0xc23b3b);
+  assert.equal(remoteBand.material.color.getHex(), 0xc23b3b);
   assert.equal(localBand.material.color.getHex(), 0x2f7d4a);
   assert.notEqual(shirtColor(local), shirtColor(remote));
 });
@@ -415,7 +415,7 @@ test("the default look is the rider createRider builds when no look is passed", 
   assert.equal(shirtColor(plain), RIDER_LOOKS[1].color);
   assert.equal(shellHex(chosen), CAN_COLORS[0].can);
   assert.notEqual(bandMesh(chosen).material, bandMesh(plain).material);
-  assert.notEqual(bandMesh(chosen).material.color.getHex(), CAN_COLORS[0].can);
+  assert.equal(bandMesh(chosen).material.color.getHex(), CAN_COLORS[0].can);
   const red = createRider(THREE, materials, props, { shirtRand: RIDER_LOOKS[0].shirtRand, can: CAN_COLORS[1].can });
   assert.equal(shirtColor(red), RIDER_LOOKS[0].color);
   assert.equal(shellHex(red), CAN_COLORS[1].can);
@@ -1271,13 +1271,20 @@ test("a pirate hat and a wooden barrel are part of the look", () => {
 });
 
 function bandMesh(rider) {
-  let found = null;
-  rider.root.traverse((object) => {
-    const radius = object.geometry?.parameters?.radiusTop;
-    if (object.isMesh && radius === 0.49 && Math.abs(object.position.y - 0.62) < 1e-6) found = object;
-  });
-  return found;
+  return rider.root.getObjectByName("can-band");
 }
+
+test("metal gets pressed panels and a tapered stripe while rubber stays dyed", () => {
+  const materials = createMaterials(THREE);
+  const props = createProps(THREE, materials);
+  const metal = createRider(THREE, materials, props, defaultLook());
+  const rubber = createRider(THREE, materials, props, { ...defaultLook(), canMaterial: "rubber" });
+  const band = bandMesh(metal).geometry.parameters;
+  assert.ok(band.radiusTop > band.radiusBottom);
+  assert.notEqual(bandMesh(rubber).material.color.getHex(), CAN_COLORS[0].can);
+  assert.notEqual(metal.root.getObjectByName("can-round").material.onBeforeCompile,
+    rubber.root.getObjectByName("can-round").material.onBeforeCompile);
+});
 
 function shirtColor(rider) {
   let color = null;
