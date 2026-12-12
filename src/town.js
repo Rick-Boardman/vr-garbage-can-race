@@ -1,3 +1,4 @@
+import { stride } from "./cast.js";
 // Streaming low-poly blocks along the downhill. Props and colliders share
 // the course frame: local -z is travel, local +x is sample.right.
 
@@ -830,15 +831,15 @@ export function createTown(THREE, scene, materials, props) {
   const box = new THREE.BoxGeometry(1, 1, 1);
   box.userData.shared = true;
 
-  const asphalt = materials.lambert(0x3c4148, { flat: true });
+  const asphalt = materials.lambert(0x555860, { flat: true });
   const sidewalkMat = materials.lambert(0xc8c2b6, { flat: true });
-  const grassMat = materials.lambert(0x4f9a3c, { flat: true });
+  const grassMat = materials.lambert(0x86a657, { flat: true });
   const yellow = materials.lambert(0xe6c84a, { flat: true });
   const white = materials.lambert(0xf4f6f8, { flat: true });
   const sandMat = materials.lambert(0xe4d2a4, { flat: true });
   const waterMat = materials.lambert(0x2f86c4, { flat: true });
   const dirtMat = materials.lambert(0x6a5640, { flat: true });
-  const forestMat = materials.lambert(0x2c6a34, { flat: true });
+  const forestMat = materials.lambert(0x467340, { flat: true });
 
   const cars = [];
   const trafficDraws = props.createDrawSet(scene);
@@ -861,7 +862,12 @@ export function createTown(THREE, scene, materials, props) {
   }
 
   function addRibbon(root, samples, leftOf, rightOf, lift, material) {
-    root.add(new THREE.Mesh(courseRibbonGeometry(samples, leftOf, rightOf, lift), material));
+    const strip = new THREE.Mesh(courseRibbonGeometry(samples, leftOf, rightOf, lift), material);
+    if (material === grassMat || material === forestMat) strip.userData.surface = "sod";
+    if (material === sidewalkMat || material === asphalt || material === dirtMat || material === sandMat) {
+      strip.userData.surface = "grit";
+    }
+    root.add(strip);
   }
 
   function buildChunk(course, index) {
@@ -1387,13 +1393,12 @@ export function createTown(THREE, scene, materials, props) {
       addBlock(at, sidewalk, 0.95);
     }
 
-    // People keep their limbs and animate every frame. Animals and cones
-    // have no limbs, so they still fold into the chunk draw.
+    // Leave joint and morph animation outside the static chunk draw.
     const draws = props.createDrawSet(scene);
     for (const actor of actors) {
       if (!actor.group) continue;
       actor.group.userData.actor = true;
-      if (actor.group.userData.limbs) continue;
+      if (actor.group.userData.limbs || actor.group.userData.body) continue;
       props.seal(actor.group);
       draws.adopt(actor.group);
     }
@@ -1426,6 +1431,9 @@ export function createTown(THREE, scene, materials, props) {
           if (puff.geometry && !puff.geometry.userData.shared) puff.geometry.dispose();
         });
       }
+      if (object.isInstancedMesh) object.dispose();
+      object.skeleton?.dispose();
+      if (object.material?.userData?.owned) object.material.dispose();
       if (object.geometry && !object.geometry.userData.shared) object.geometry.dispose();
     });
     scene.remove(root);
@@ -1446,6 +1454,7 @@ export function createTown(THREE, scene, materials, props) {
     if (!object) return;
     scene.remove(object);
     object.traverse((node) => {
+      if (node.isInstancedMesh) node.dispose();
       if (node.geometry && !node.geometry.userData.shared) node.geometry.dispose();
     });
   }
@@ -1743,6 +1752,7 @@ export function createTown(THREE, scene, materials, props) {
     } else if (actor.group.userData?.limbs && (actor.pose === "walk" || actor.pose === "cross")) {
       actor.group.userData.pose = poseForTravel(actor.pose, actor.travel);
     }
+    if (actor.group.userData?.body) stride(actor.group, isStepping(actor.travel) ? Math.sin(time * 4 + actor.phase) : 0);
     if (actor.group.userData?.limbs) animatePerson(actor.group, time);
   }
 

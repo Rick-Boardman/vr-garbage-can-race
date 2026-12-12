@@ -1,3 +1,4 @@
+import { loadCast } from "./cast.js";
 import { splitTimes } from "@rb/arcade/simulation";
 import * as THREE from "three";
 import { createSceneHudBootstrap, renderHudFrame, startAnimationLoop } from "@rb/halo";
@@ -68,6 +69,17 @@ import {
   TILT_MESSAGES,
   vrJumpDown,
 } from "./input.js";
+
+try {
+  await loadCast();
+} catch (error) {
+  const splash = document.getElementById("splash");
+  splash.setAttribute("role", "alert");
+  splash.style.color = "white";
+  splash.textContent = "Rider models could not load. Reload to try again.";
+  console.error("[race:cast]", error);
+  throw error;
+}
 
 const BEST_KEY = "garbage-can-race-best";
 // The VR HUD layout surface, in Halo layout pixels.
@@ -695,12 +707,13 @@ hudSystem.createWindow("race", {
   title: "STATUS",
   x: 16,
   y: 16,
-  w: 420,
-  h: 270,
+  w: 308,
+  h: 244,
   closeable: false,
   minimizable: true,
-  scrollable: false,
+  scrollable: true,
 });
+if (window.innerWidth < 760 || window.innerHeight < 420) hudSystem.setWindowCollapsed("race", true);
 let hudSkin = null;
 function applyHudSkin(keys) {
   if (!hudSystem?.loadWindowSkinTextures || !hudSystem?.applyWindowSkinToWindows) return;
@@ -724,18 +737,18 @@ function updateHud() {
   }
   const lines = [
     `${district.name} · ${district.time}`,
-    `${Math.round(ride.speed * 3.6)} km/h`,
+    `${Math.round(ride.speed * 3.6)} km/h    ${traveled.toFixed(0)} m    best ${best.toFixed(0)} m`,
   ];
   if (partyMode) {
     lines.push(`Riders: ${partySlots.map(row => row.displayName).filter(Boolean).join(", ")}`);
     if (gate === "countdown") lines.push(`Start in ${Math.ceil(countdownLeft(heldStartsAt, Date.now()))}`);
   }
-  if (gate==="solo") lines.push((course.seed===dailySeed?"Daily":"Sprint")+" · "+(pace||"1 km then endless"));
   if (performance.now() < nearUntil) lines.push("Near miss  +15");
-  else if (traveled < 30) lines.push("Steer left / right · Help on toolbar");
+  else if (traveled < 30) lines.push("← → steer · ? help");
+  if (gate==="solo") lines.push((course.seed===dailySeed?"Daily":"Sprint")+" · "+(pace||"1 km + endless"));
   lines.push(
-    `${traveled.toFixed(0)} m    best ${best.toFixed(0)} m`,
-    `crashes ${ride.crashes}   near ${ride.nearMisses}   bumps ${ride.bumps}   bonus ${Math.floor(ride.bonus || 0)}`,
+    `Crashes ${ride.crashes}    bumps ${ride.bumps}`,
+    `Near misses ${ride.nearMisses}    bonus ${Math.floor(ride.bonus || 0)}`,
   );
   for (const line of tilt.note.split("\n")) {
     if (line) lines.push(line);

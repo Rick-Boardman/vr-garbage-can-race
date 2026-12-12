@@ -1,3 +1,5 @@
+import { animalModel, dress, stride } from "./cast.js";
+import { branchGeometry, sprayTexture } from "@rb/arcade/grove";
 import { HAIR_DRAW, OLD_HAIR, SKIN_DRAW, faceHex, freckleHex, mixHex } from "./looks.js";
 import { PROP_MESHES } from "./prop-geometry.js";
 
@@ -231,6 +233,7 @@ export function animatePerson(group, time) {
   setElbow(limbs.elbowR, 0.32 + Math.max(0, swing) * 0.28);
   limbs.head.rotation.x = swing * 0.04 + nod;
   group.position.y += Math.abs(swing) * 0.02;
+  stride(group.userData.dog, swing);
   if (group.userData.dog) group.userData.dog.position.y = Math.abs(swing) * 0.05;
 }
 
@@ -761,6 +764,7 @@ export function createProps(THREE, materials) {
     };
     group.userData.pose = pose;
     group.userData.phase = rand() * Math.PI * 2;
+    dress(group, style, shirt.color, face.color, hairMat.color);
     if (old) {
       group.userData.headPitch = 0.42;
       headPivot.rotation.x = 0.42;
@@ -768,31 +772,28 @@ export function createProps(THREE, materials) {
     return group;
   }
 
+  const trees = new Map();
+  const trunkPaint = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const foliagePaint = [false, true].map(needles => new THREE.MeshLambertMaterial({
+    vertexColors: true, alphaTest: .32, side: THREE.DoubleSide, map: sprayTexture(THREE, needles),
+  }));
   function createTree(rand) {
+    // Preserve the seven draws per tree so existing seeds keep the same obstacles.
+    const height = 3.6 + rand() * 2.8;
+    const species = ["oak", "elm", "fir"][Math.min(2, Math.floor(rand() * 3))];
+    const width = 3.4 + rand() * 1.1;
+    const rotation = rand() * 2 * Math.PI;
+    const scaleX = .91 + .18 * rand(), scaleZ = .91 + .18 * rand();
+    const lean = (rand() - .5) * .07;
+    if (!trees.has(species)) trees.set(species, branchGeometry(THREE, species, 714 + trees.size));
+    const tree = trees.get(species);
     const group = new THREE.Group();
-    const height = 1.55 + rand() * 1.55;
-    const bark = materials.lambert(rand() > 0.5 ? 0x6b442c : 0x7a5236, { flat: false });
-    const trunkMesh = new THREE.Mesh(propGeo(THREE, "trunk"), bark);
-    trunkMesh.scale.set(1.15, height, 1.15);
-    trunkMesh.position.y = height / 2;
-    group.add(trunkMesh);
-    const greens = [0x8fce55, 0x3c9a38, 0x6bb84a];
-    const crown = 0.72 + rand() * 0.28;
-    const puffs = [
-      [0, height + crown * 0.42, 0, crown, 0.78, 0],
-      [-crown * 0.55, height + crown * 0.12, crown * 0.12, crown * 0.7, 0.68, 1],
-      [crown * 0.5, height + crown * 0.18, -crown * 0.12, crown * 0.66, 0.72, 2],
-      [0.05, height + crown * 0.92, 0.02, crown * 0.5, 0.62, 0],
-    ];
-    for (const [x, y, z, scale, squash, tint] of puffs) {
-      const leaf = materials.lambert(greens[tint], { flat: false });
-      const blob = new THREE.Mesh(propGeo(THREE, "crown"), leaf);
-      blob.scale.set(scale, scale * squash, scale * 0.92);
-      blob.position.set(x, y, z);
-      blob.rotation.y = rand() * Math.PI;
-      group.add(blob);
+    group.add(new THREE.Mesh(tree.bark, trunkPaint), new THREE.Mesh(tree.foliage, foliagePaint[Number(species === "fir")]));
+    for (const mesh of group.children) {
+      mesh.scale.set(width * scaleX, height, width * scaleZ);
+      mesh.rotation.set(0, rotation, lean);
+      mesh.userData.grove = true;
     }
-    bakeStatic(group);
     return group;
   }
 
@@ -1765,32 +1766,47 @@ export function createProps(THREE, materials) {
   }
 
   function createAnimal(rand, kind) {
+    const body = animalModel(kind === "sheep" ? "sheep" : "cattle");
+    if (body) {
+      // Keep the six coat draws in the course seed.
+      if (kind !== "sheep") for (let n = 0; n < 6; n++) rand();
+      const group = new THREE.Group();
+      group.userData.body = body;
+      group.add(body);
+      return group;
+    }
     return kind === "sheep" ? createSheep() : createCow(rand);
   }
 
   function createDog(rand) {
     const group = new THREE.Group();
     const fur = materials.lambert(pick([0xc4a574, 0x3a2a22, 0xf2efe8, 0x2a2a2a, 0x8a5a32], rand), { flat: false });
-    const body = new THREE.Mesh(propGeo(THREE, "ellipsoid"), fur);
-    body.scale.set(0.14, 0.11, 0.22);
-    body.position.y = 0.2;
-    const head = new THREE.Mesh(propGeo(THREE, "ellipsoid"), fur);
-    head.scale.set(0.09, 0.09, 0.1);
-    head.position.set(0, 0.3, -0.18);
-    const snout = new THREE.Mesh(propGeo(THREE, "ellipsoid"), fur);
-    snout.scale.set(0.05, 0.045, 0.07);
-    snout.position.set(0, 0.26, -0.26);
-    const tail = scaledBox(0.03, 0.12, 0.03, fur);
-    tail.position.set(0, 0.3, 0.16);
-    tail.rotation.x = -0.8;
-    group.add(body, head, snout, tail);
-    for (const [x, z] of [[-0.06, -0.08], [0.06, -0.08], [-0.06, 0.08], [0.06, 0.08]]) {
-      const leg = formed(THREE, "soft", 0.035, 0.12, 0.035, fur);
-      leg.position.set(x, 0.06, z);
-      group.add(leg);
+    const dog = animalModel("dog");
+    if (dog) {
+      group.add(dog);
+      group.userData.body = dog;
+    } else {
+      const body = new THREE.Mesh(propGeo(THREE, "ellipsoid"), fur);
+      body.scale.set(0.14, 0.11, 0.22);
+      body.position.y = 0.2;
+      const head = new THREE.Mesh(propGeo(THREE, "ellipsoid"), fur);
+      head.scale.set(0.09, 0.09, 0.1);
+      head.position.set(0, 0.3, -0.18);
+      const snout = new THREE.Mesh(propGeo(THREE, "ellipsoid"), fur);
+      snout.scale.set(0.05, 0.045, 0.07);
+      snout.position.set(0, 0.26, -0.26);
+      const tail = scaledBox(0.03, 0.12, 0.03, fur);
+      tail.position.set(0, 0.3, 0.16);
+      tail.rotation.x = -0.8;
+      group.add(body, head, snout, tail);
+      for (const [x, z] of [[-0.06, -0.08], [0.06, -0.08], [-0.06, 0.08], [0.06, 0.08]]) {
+        const leg = formed(THREE, "soft", 0.035, 0.12, 0.035, fur);
+        leg.position.set(x, 0.06, z);
+        group.add(leg);
+      }
     }
     // Collar sits ahead of the walker. The leash runs back up to the right hand.
-    const collar = new THREE.Vector3(0, 0.32, -0.04);
+    const collar = dog ? new THREE.Vector3(0, .37, -.16) : new THREE.Vector3(0, 0.32, -0.04);
     const hand = new THREE.Vector3(-0.18, 0.86, 0.58);
     const span = hand.clone().sub(collar);
     const length = span.length();
@@ -1820,6 +1836,46 @@ export function createProps(THREE, materials) {
 
   // Town figures and chunks share these. Vertex color carries the old material
   // color, so a whole person or a whole block is one draw.
+  // Tile in metres across chunk seams. Use a local grain seed so that
+  // changing the paving never moves a traffic spawn or a building.
+  function surface(sod) {
+    const n = 512, pixels = new Uint8Array(n * n * 4);
+    let seed = 7429;
+    const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        const u = x * Math.PI * 2 / n, v = y * Math.PI * 2 / n;
+        const patch = Math.sin(2 * u + Math.cos(3 * v)) + Math.sin(5 * v - u + Math.sin(6 * u))
+          + .5 * Math.cos(8 * u + 9 * v) + .3 * Math.sin(17 * v - 21 * u);
+        const value = 164 + patch * (sod ? 27 : 9) + (random() - .5) * (sod ? 72 : 108);
+        const k = 4 * (y * n + x);
+        pixels[k] = Math.min(255, value + (sod ? patch * 14 : 0));
+        pixels[k + 1] = Math.min(255, value);
+        pixels[k + 2] = Math.min(255, sod ? value * .8 : value);
+        pixels[k + 3] = 255;
+      }
+    }
+    if (sod) for (let i = 0; i < 55000; i++) {
+      const x = Math.floor(random() * n), y = Math.floor(random() * n);
+      const rise = 2 + random() * 5, lean = random() - .5;
+      const value = 90 + random() * 155;
+      for (let j = 0; j < rise; j++) {
+        const k = 4 * (((y + j) % n) * n + ((n + x + Math.round(lean * j)) % n));
+        pixels[k] = value;
+        pixels[k + 1] = value;
+        pixels[k + 2] = value * .67;
+      }
+    }
+    const map = new THREE.DataTexture(pixels, n, n);
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.minFilter = THREE.LinearMipmapLinearFilter;
+    map.magFilter = THREE.LinearFilter;
+    map.generateMipmaps = true;
+    map.anisotropy = 4;
+    map.needsUpdate = true;
+    return new THREE.MeshLambertMaterial({ vertexColors: true, map });
+  }
+  let sodPaint, gritPaint;
   const paintedFront = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true });
   const paintedDouble = new THREE.MeshLambertMaterial({
     color: 0xffffff,
@@ -1873,6 +1929,7 @@ export function createProps(THREE, materials) {
     const positions = [];
     const normals = [];
     const colors = [];
+    const uv = [];
     const color = new THREE.Color();
     const vertex = new THREE.Vector3();
     const facing = new THREE.Vector3();
@@ -1895,6 +1952,7 @@ export function createProps(THREE, materials) {
         if (normal) facing.fromBufferAttribute(normal, slot).applyMatrix3(normalMatrix).normalize();
         else facing.set(0, 1, 0);
         normals.push(facing.x, facing.y, facing.z);
+        if (material.map) uv.push(vertex.x / 7, vertex.z / 7);
         if (!keepMaterialColor) colors.push(color.r, color.g, color.b);
       }
     }
@@ -1902,6 +1960,7 @@ export function createProps(THREE, materials) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
     geometry.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+    if (uv.length) geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
     if (!keepMaterialColor) geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
     geometry.computeBoundingSphere();
     const painted = new THREE.Mesh(geometry, material);
@@ -1922,6 +1981,7 @@ export function createProps(THREE, materials) {
   // subtree (a moving person, or a wheel that still has to spin).
   function fold(root, skip) {
     root.updateMatrixWorld(true);
+    const sod = [], grit = [];
     const front = [];
     const double = [];
     const glass = [];
@@ -1931,7 +1991,9 @@ export function createProps(THREE, materials) {
     const walk = (object) => {
       if (object !== root && skip?.(object)) return;
       if (object.isMesh && !object.isBatchedMesh) {
-        if (object.userData?.hub) {
+        if (object.userData.surface === "sod") sod.push(object);
+        else if (object.userData.surface === "grit") grit.push(object);
+        else if (object.userData?.hub) {
           const list = hubs.get(object.material);
           if (list) list.push(object);
           else hubs.set(object.material, [object]);
@@ -1949,11 +2011,13 @@ export function createProps(THREE, materials) {
       for (const child of object.children) walk(child);
     };
     walk(root);
+    if (sod.length) buildPainted(sod, sodPaint ??= surface(true), root);
+    if (grit.length) buildPainted(grit, gritPaint ??= surface(false), root);
     buildPainted(front, paintedFront, root);
     buildPainted(double, paintedDouble, root);
     buildPainted(glass, paintedGlass, root);
     buildPainted(shadow, paintedShadow, root);
-    const dropped = [...front, ...double, ...glass, ...shadow];
+    const dropped = [...sod, ...grit, ...front, ...double, ...glass, ...shadow];
     // A single cop lamp stays itself so the flasher still holds that mesh.
     // Two headlights that share a material become one draw.
     for (const [material, meshes] of emissive) {
@@ -1996,7 +2060,23 @@ export function createProps(THREE, materials) {
 
   // Everything in a chunk that is not a moving actor.
   function compile(root) {
-    fold(root, (object) => !!object.userData?.actor);
+    const groves = new Map();
+    root.updateMatrixWorld(true);
+    const inverse = root.matrixWorld.clone().invert();
+    root.traverse(node => {
+      if (!node.userData.grove) return;
+      if (!groves.has(node.geometry)) groves.set(node.geometry, []);
+      groves.get(node.geometry).push(node);
+    });
+    for (const [geometry, nodes] of groves) {
+      const row = new THREE.InstancedMesh(geometry, nodes[0].material, nodes.length);
+      nodes.forEach((node, i) => {
+        row.setMatrixAt(i, new THREE.Matrix4().multiplyMatrices(inverse, node.matrixWorld));
+        node.removeFromParent();
+      });
+      root.add(row);
+    }
+    fold(root, (object) => object.isInstancedMesh || !!object.userData?.actor);
     freezeStatic(root);
     return root;
   }
