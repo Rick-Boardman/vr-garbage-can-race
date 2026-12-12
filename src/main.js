@@ -1,3 +1,4 @@
+import { splitTimes } from "@rb/arcade/simulation";
 import * as THREE from "three";
 import { createSceneHudBootstrap, renderHudFrame, startAnimationLoop } from "@rb/halo";
 import { createHudChatPanel } from "@rb/halo/src/ui/chat-panel.js";
@@ -103,7 +104,30 @@ function isCoarse() {
 }
 
 const params = new URLSearchParams(window.location.search);
-const seedParam = Number(params.get("seed"));
+const dailySeed = Number(new Date().toISOString().slice(0,10).replaceAll("-", ""));
+const seedParam = params.has("seed") ? Number(params.get("seed")) : dailySeed;
+let sprint = splitTimes(250,4), runTime=0, pace="", sprintDone=false;
+function sprintFrame(dt, meters) {
+  if (sprintDone || gate !== "solo") return;
+  runTime += dt;
+  const marks=sprint(meters,runTime);
+  if (!marks.length) return;
+  pace = marks.length*250+" m · "+marks.at(-1).toFixed(2)+"s";
+  if (marks.length===4) {
+    sprintDone=true;
+    pace="Finish · "+marks[3].toFixed(2)+"s";
+    if (course.seed===dailySeed) {
+      try {
+        const key="can:daily:"+dailySeed;
+        const best=Number(localStorage.getItem(key));
+        if (!best || marks[3]<best) {
+          localStorage.setItem(key,String(marks[3]));
+          pace+=" · record!";
+        } else pace+=" · +"+(marks[3]-best).toFixed(2)+"s";
+      } catch (e) { console.warn("can:daily",e); }
+    }
+  }
+}
 const viewParam = params.get("view");
 
 let course = createCourse(Number.isFinite(seedParam) && seedParam > 0 ? seedParam : (Math.random() * 0xffffffff) >>> 0);
@@ -706,6 +730,7 @@ function updateHud() {
     lines.push(`Riders: ${partySlots.map(row => row.displayName).filter(Boolean).join(", ")}`);
     if (gate === "countdown") lines.push(`Start in ${Math.ceil(countdownLeft(heldStartsAt, Date.now()))}`);
   }
+  if (gate==="solo") lines.push((course.seed===dailySeed?"Daily":"Sprint")+" · "+(pace||"1 km then endless"));
   if (performance.now() < nearUntil) lines.push("Near miss  +15");
   else if (traveled < 30) lines.push("Steer left / right · Help on toolbar");
   lines.push(
@@ -1015,6 +1040,7 @@ function newHill(nextSeed) {
   course = createCourse(numeric || 1);
   town?.clear();
   const best = Math.max(ride.best, readBest());
+  sprint=splitTimes(250,4);runTime=0;pace="";sprintDone=false;
   ride = createRideState(START_S);
   ride.best = best;
   seenCrash = 0;
@@ -1688,6 +1714,7 @@ function tickBody(dt) {
   if (presentingEarly) holdVrPanels();
   const step = Math.min(Math.max(dt || 0, 0), 0.05);
   elapsed += step;
+  sprintFrame(step,Math.max(0,ride.s-START_S));
   noteHostSilence();
   const presenting = !!renderer.xr?.isPresenting;
   const ejectedNow = ride.eject;
