@@ -34,6 +34,7 @@ export function animalModel(name) {
   if (!cast) return null;
   const { geometry, material } = cast[name];
   const body = new T.Mesh(geometry, material);
+  body.castShadow = true;
   body.scale.setScalar(name === "dog" ? .64 : .85);
   return body;
 }
@@ -191,6 +192,7 @@ export function dress(group, style, shirt, face, hair) {
   }
   const body = new T.SkinnedMesh(geometry, material);
   body.name = "race-suit";
+  body.castShadow = true;
   group.add(body);
   group.updateMatrixWorld(true);
   body.bind(new T.Skeleton([group, l.head, l.armL, l.elbowL, l.armR, l.elbowR,

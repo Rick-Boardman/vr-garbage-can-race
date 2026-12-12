@@ -23,9 +23,9 @@ function formed(THREE, name, w, h, d, material) {
   return mesh;
 }
 
-const SIDING = [0xc5c8b8, 0xd9d3c5, 0xb7c4d4, 0xe4e0d8, 0x8d939c, 0xd8c3a5];
-const ROOFS = [0x8e3d38, 0x4e5560, 0x6a503c, 0x3e4c55, 0x9a4a3a];
-const FACADES = [0xc4623a, 0xd8d0c4, 0xb7c3ce, 0x8e5a4a, 0x4d6d8a, 0xc9a27a, 0x6e7c86, 0xa33b32];
+const SIDING = [0x72b9dc, 0xffda94, 0x87c9bd, 0xffedd1, 0x809dce, 0xf6ac80];
+const ROOFS = [0xc54c32, 0xd86b43, 0x953a34, 0x536394, 0xe3834c];
+const FACADES = [0xf48158, 0xffe7bd, 0x87c0dc, 0xf6ad79, 0x70b6b7, 0xffcb77, 0xacaad0, 0xde6051];
 const SHIRTS = [0xe25b2a, 0x3d7edb, 0xf2d15c, 0x2f9d6a, 0xd4527a, 0x6b4c9a, 0xefefef, 0x222831];
 const PANTS = [0x2c3a55, 0x3e342c, 0x243028, 0x4a4038];
 
@@ -801,12 +801,18 @@ export function createProps(THREE, materials) {
     const group = new THREE.Group();
     const pole = scaledBox(0.12, 4.3, 0.12, metal());
     pole.position.y = 2.15;
-    const arm = scaledBox(0.85, 0.08, 0.08, metal());
-    arm.position.set(0.35, 4.2, 0);
-    const bulb = new THREE.Mesh(sphere, materials.bulb);
-    bulb.scale.set(0.2, 0.14, 0.2);
-    bulb.position.set(0.75, 4.08, 0);
-    group.add(pole, arm, bulb);
+    const base = scaledBox(.24, .46, .24, metal());
+    base.position.y = .23;
+    const arm = scaledBox(1.22, .095, .105, metal());
+    arm.position.set(.56, 4.34, 0);
+    arm.rotation.z = .21;
+    const hood = scaledBox(.58, .14, .42, metal());
+    hood.position.set(1.24, 4.46, 0);
+    const cap = scaledBox(.42, .06, .31, metal());
+    cap.position.set(1.24, 4.55, 0);
+    const bulb = scaledBox(.48, .075, .33, materials.bulb);
+    bulb.position.set(1.24, 4.36, 0);
+    group.add(pole, base, arm, hood, cap, bulb);
     bakeStatic(group);
     return group;
   }
@@ -850,12 +856,12 @@ export function createProps(THREE, materials) {
     const paint = cop
       ? 0x152238
       : style === "taxi"
-        ? 0xf0c431
+        ? 0xffbd09
         : pick([0x2f6adf, 0xd23b3b, 0xf4f4f4, 0x2aabb0, 0xf08a2a, 0x3a3a3a, 0x6a4ad4], rand);
     const group = new THREE.Group();
     const bodyMat = materials.standard(paint, { flat: false, roughness: 0.42, metalness: 0.18 });
     const body = new THREE.Mesh(propGeo(THREE, "sedan"), bodyMat);
-    const shield = materials.lambert(0x163848, { flat: true });
+    const shield = materials.lambert(0x354576, { flat: true });
     const wind = scaledBox(1.16, 0.32, 0.035, shield);
     wind.position.set(0, 0.9, -0.42);
     wind.rotation.x = 0.48;
@@ -901,8 +907,18 @@ export function createProps(THREE, materials) {
       group.add(stripe);
     }
     if (style === "taxi") {
-      const sign = scaledBox(0.46, 0.14, 0.7, materials.lambert(0x1b1b1b, { flat: true }));
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 13; i++) {
+          const check = scaledBox(.035, .083, .114, seam);
+          check.position.set(.914 * side, .61 + .081 * (i % 2), (i - 6) * .114);
+          group.add(check);
+        }
+      }
+      const sign = scaledBox(0.72, 0.22, 0.41, materials.lambert(0x1b1b1b, { flat: true }));
       sign.position.set(0, 1.45, 0.25);
+      const badge = scaledBox(.65, .155, .435, materials.lambert(0xffc31a, { emissive: 0x693500 }));
+      badge.position.copy(sign.position);
+      group.add(badge);
       const lamp = scaledBox(0.5, 0.05, 0.74, materials.lambert(0xffd36a, { flat: true, emissive: 0xc48a20 }));
       lamp.position.set(0, 1.36, 0.25);
       group.add(sign, lamp);
@@ -1142,7 +1158,7 @@ export function createProps(THREE, materials) {
     const depth = 7.2 + rand() * 2.2;
     const height = 2.7 + rand() * 0.9;
     const siding = materials.lambert(pick(SIDING, rand), { flat: false });
-    const trim = materials.lambert(0x3c342c, { flat: true });
+    const trim = materials.lambert(0xffeacc, { flat: true });
     const body = formed(THREE, "crisp", width, height, depth, siding);
     body.position.y = height / 2;
     const foundation = formed(THREE, "crisp", width + 0.12, 0.32, depth + 0.12, materials.lambert(0x6a6358, { flat: false }));
@@ -1238,11 +1254,11 @@ export function createProps(THREE, materials) {
     const group = new THREE.Group();
     const width = 8 + rand() * 6;
     const depth = 8 + rand() * 4;
-    const height = 7 + rand() * 18;
+    const height = 7 + rand() * (street ? 12 : 5);
     const body = scaledBox(width, height, depth, materials.facade(pick(FACADES, rand), litChance, Math.floor(rand() * 20)));
     body.position.y = height / 2;
     const skirtMat = materials.lambert(0x3e4650, { flat: true });
-    const trim = materials.lambert(0x2e353c, { flat: true });
+    const trim = materials.lambert(0xffe2b4, { flat: true });
     const skirt = scaledBox(width + 0.1, 1.2, depth + 0.1, skirtMat);
     skirt.position.y = 0.6;
     const cap = scaledBox(width + 0.55, 0.28, depth + 0.55, materials.lambert(0x667078, { flat: true }));
@@ -1327,6 +1343,14 @@ export function createProps(THREE, materials) {
     board.position.set(width * 0.28, 2.15, front - 0.08);
     const letter = scaledBox(width * 0.24, 0.16, 0.03, materials.lambert(awningColor, { flat: true }));
     letter.position.set(width * 0.28, 2.15, front - 0.14);
+    const valance = scaledBox(width * .86, .29, .085, materials.awning(awningColor));
+    valance.position.set(0, 2.38, front - 1.21);
+    group.add(valance);
+    for (const x of [-.33, -.18, -.03, .12]) {
+      const muntin = scaledBox(.055, 1.43, .09, materials.lambert(0xffedc7));
+      muntin.position.set(width * x, 1.15, front - .07);
+      group.add(muntin);
+    }
     group.add(awningMesh, storeFrame, store, sill, doorFrame, shopDoor, board, letter);
     bakeStatic(group);
     return group;
@@ -2039,6 +2063,10 @@ export function createProps(THREE, materials) {
   function freezeStatic(object) {
     for (const child of object.children) {
       if (child.userData?.actor) continue;
+      if (child.isMesh && !child.material.transparent) {
+        child.receiveShadow = true;
+        child.castShadow = child.material !== gritPaint && child.material !== sodPaint;
+      }
       if (child.matrixAutoUpdate) {
         child.updateMatrix();
         child.matrixAutoUpdate = false;
@@ -2127,6 +2155,7 @@ export function createProps(THREE, materials) {
         let verts = 0;
         for (const item of items) verts += item.geometry.getAttribute("position").count;
         const mesh = new THREE.BatchedMesh(items.length, Math.max(1, verts), 1, material);
+        mesh.castShadow = !material.transparent;
         mesh.perObjectFrustumCulled = false;
         mesh.sortObjects = false;
         mesh.frustumCulled = false;

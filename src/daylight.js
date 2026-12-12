@@ -4,7 +4,7 @@ const PRESETS = {
     skyHorizon: 0xf3b59a,
     skyBottom: 0xe7c2b0,
     hemiSky: 0xffc2a8,
-    hemiGround: 0x6a5348,
+    hemiGround: 0xcc9275,
     hemi: 0.72,
     sun: 0xffb07a,
     sunIntensity: 1.15,
@@ -16,17 +16,17 @@ const PRESETS = {
     night: 0.25,
   },
   day: {
-    skyTop: 0x6eb6ef,
-    skyHorizon: 0xd7ecff,
-    skyBottom: 0xc5d6b0,
+    skyTop: 0x699bdb,
+    skyHorizon: 0xffdeb2,
+    skyBottom: 0xfcc292,
     hemiSky: 0xd5ebff,
-    hemiGround: 0x6a8a52,
+    hemiGround: 0xc59070,
     hemi: 0.78,
-    sun: 0xfff4dd,
+    sun: 0xffdc9e,
     sunIntensity: 1.35,
-    sunDir: [40, 70, 24],
+    sunDir: [65, 48, -30],
     ambient: 0.18,
-    fog: 0xd5e6f5,
+    fog: 0xffdcc5,
     fogFar: 185,
     exposure: 1.08,
     night: 0,
@@ -37,7 +37,7 @@ const PRESETS = {
     skyHorizon: 0xf7c4a2,
     skyBottom: 0xf0b090,
     hemiSky: 0xffc2a0,
-    hemiGround: 0x6a5040,
+    hemiGround: 0xca897c,
     hemi: 0.78,
     sun: 0xffc27a,
     sunIntensity: 1.25,
@@ -74,7 +74,12 @@ export function createDaylight(THREE, scene) {
   const hemi = new THREE.HemisphereLight(0xffffff, 0x667755, 0.75);
   const sun = new THREE.DirectionalLight(0xffffff, 1.2);
   const ambient = new THREE.AmbientLight(0xffffff, 0.18);
-  scene.add(hemi, sun, ambient);
+  scene.add(hemi, sun, sun.target, ambient);
+  Object.assign(sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 140 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.bias = -.00035;
+  sun.shadow.normalBias = .035;
 
   const uniforms = {
     topColor: { value: new THREE.Color(PRESETS.day.skyTop) },
@@ -104,7 +109,23 @@ export function createDaylight(THREE, scene) {
           float h = normalize(vDir).y;
           vec3 col = mix(horizonColor, topColor, smoothstep(0.0, 0.62, h));
           col = mix(bottomColor, col, smoothstep(-0.35, 0.08, h));
+          vec3 d = normalize(vDir);
+          float a = atan(d.x,d.z);
+          float ridge = asin(sin(10.*a))*.63662;
+          float peaks = .07 + .044*abs(sin(a*6.)) + .052*ridge + .014*asin(sin(a*37.));
+          float veil = smoothstep(.19,.31,h)*(1.-smoothstep(.33,.46,h));
+          col = mix(col, mix(horizonColor,topColor,.23)*vec3(1.1,.89,.99),veil);
+          float streak = sin(12.*a + h*20.) + .54*sin(22.*a-h*61.) + .3*sin(41.*a+h*117.);
+          col = mix(col, horizonColor*1.24, smoothstep(.95,1.32,streak)*veil*.75);
+          vec3 stone = mix(horizonColor,topColor,.42)*vec3(.87,.73,.88);
+          float facet = step(.0,cos(10.*a+1.7*(peaks-h)));
+          stone *= mix(vec3(.91,.94,1.),vec3(1.14,1.06,1.),facet);
+          stone = mix(stone,horizonColor*.85,1.-smoothstep(-.035,.16,h));
+          col = mix(col,stone,1.-smoothstep(peaks,peaks+.002,h));
+          float nearHill = .025+.035*sin(7.*a)+.014*sin(19.*a);
+          col = mix(col, mix(bottomColor,topColor,.56)*.61,1.-smoothstep(nearHill,nearHill+.005,h));
           gl_FragColor = vec4(col, 1.0);
+          #include <colorspace_fragment>
         }
       `,
     }),
@@ -166,16 +187,16 @@ export function createDaylight(THREE, scene) {
     const night = lerpNum(a.night, b.night, t);
     hemi.color.copy(mixed.hemiSky);
     hemi.groundColor.copy(mixed.hemiGround);
-    hemi.intensity = lerpNum(a.hemi, b.hemi, t);
+    hemi.intensity = lerpNum(a.hemi, b.hemi, t) * 1.68;
     sun.color.copy(mixed.sun);
-    sun.intensity = lerpNum(a.sunIntensity, b.sunIntensity, t);
+    sun.intensity = lerpNum(a.sunIntensity, b.sunIntensity, t) * 2.05;
     scratch.sunDir.set(
       lerpNum(a.sunDir[0], b.sunDir[0], t),
       Math.max(12, lerpNum(a.sunDir[1], b.sunDir[1], t)),
       lerpNum(a.sunDir[2], b.sunDir[2], t),
     ).normalize();
     sun.position.copy(scratch.sunDir).multiplyScalar(80);
-    ambient.intensity = lerpNum(a.ambient, b.ambient, t);
+    ambient.intensity = lerpNum(a.ambient, b.ambient, t) * 1.6;
     uniforms.topColor.value.copy(mixed.skyTop);
     uniforms.horizonColor.value.copy(mixed.skyHorizon);
     uniforms.bottomColor.value.copy(mixed.skyBottom);
@@ -183,6 +204,8 @@ export function createDaylight(THREE, scene) {
     scene.fog.far = lerpNum(a.fogFar, b.fogFar, t);
     scene.background.copy(mixed.skyHorizon);
     if (anchor) {
+      sun.target.position.copy(anchor);
+      sun.position.add(anchor);
       sky.position.copy(anchor);
       sunBall.position.copy(anchor).addScaledVector(scratch.sunDir, 260);
     }
@@ -190,5 +213,5 @@ export function createDaylight(THREE, scene) {
     return { night };
   }
 
-  return { apply, sky };
+  return { apply, sky, sun };
 }

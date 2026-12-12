@@ -1,5 +1,7 @@
 # Garbage Can Race
 
+Metal cans have a galvanized finish with a stripe in the selected color. Rubber keeps a solid body color. The sun casts nearby shadows on desktop. Touch-first devices and headset sessions use contact shadows to keep frame costs down.
+
 The rider, townspeople and animals in `assets/life` are original Meshy generations optimized for this game. The race binds the people to its pose and tumble controls. Roadside trees use Arcade’s seeded branch and foliage meshes.
 
 [Game design and proposed progression](GAME-DIRECTION.md)
