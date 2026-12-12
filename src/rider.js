@@ -210,6 +210,7 @@ export function createRider(THREE, materials, props, look = null) {
   function dispose() {
     nameTag.dispose();
     feature?.traverse((obj) => {
+      obj.skeleton?.dispose();
       if (obj.geometry && !obj.geometry.userData.shared) obj.geometry.dispose();
       if (obj.material?.userData?.owned) obj.material.dispose();
     });
@@ -730,7 +731,8 @@ function addShirtMark(person, THREE, look, canScale, personScale, seatedY) {
   }));
   const texture = shirtLogoTexture(THREE, id);
   if (texture) mat.map = texture;
-  const z = halfZ + 0.012;
+  const suit = person.getObjectByName("race-suit");
+  const z = suit ? (look.age === "young" ? .144 : .178) : halfZ + 0.012;
   // Long hair hangs down the middle of the back and would hide a centered mark.
   const backX = look?.hair === "long" ? Math.min(span * 0.28, size * 0.55) : 0;
   const back = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);

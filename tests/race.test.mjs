@@ -2287,11 +2287,15 @@ test("a walker bends the forward knee and a tree is a cluster", () => {
   assert.ok(head.geometry.getAttribute("position").count > 200, "head is a modeled mesh");
 
   const tree = props.createTree(() => 0.4);
-  let puffs = 0;
-  tree.traverse((object) => {
-    if (object.isMesh && object.geometry.getAttribute("position").count > 100) puffs += 1;
-  });
-  assert.ok(puffs >= 4, `tree puffs ${puffs}`);
+  const [wood, leaves] = tree.children;
+  assert.ok(wood.geometry.attributes.position.count > 500);
+  assert.ok(leaves.material.alphaTest > 0);
+  leaves.geometry.computeBoundingBox();
+  const size = leaves.geometry.boundingBox.getSize(new THREE.Vector3());
+  assert.ok(Math.min(size.x, size.y, size.z) > .3);
+  let draws = 0;
+  props.createTree(() => { draws++; return .4; });
+  assert.equal(draws, 7);
 });
 
 test("dusk is a warm sunset and far buildings still fade", () => {

@@ -1,5 +1,7 @@
 # Garbage Can Race
 
+The rider, townspeople and animals in `assets/life` are original Meshy generations optimized for this game. The race binds the people to its pose and tumble controls. Roadside trees use Arcade’s seeded branch and foliage meshes.
+
 [Game design and proposed progression](GAME-DIRECTION.md)
 
 Work on the game continues in this repository. The sealed one-prompt example remains at [vr-garbage-can-race-sealed](https://github.com/Rick-Boardman/vr-garbage-can-race-sealed) commit `fa35c1f`.
