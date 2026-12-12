@@ -11,7 +11,7 @@ export function createGameUi({ onLook, onAlone }) {
   entry.id = "play-entry";
   const solo = document.createElement("button");
   solo.id = "ride-alone";
-  solo.textContent = "Ride alone";
+  solo.textContent = "Ride alone · no sign-in needed";
   solo.onclick = onAlone;
   const status = document.createElement("p");
   status.setAttribute("role", "status");

@@ -58,8 +58,8 @@ Peer versions match Halo: `three` 0.185.1 and `troika-three-text` 0.52.4. The pa
 
 ## Shared library pins
 
-`package.json` pins `@rb/halo` at `v0.3.19` and `@rb/arcade` at `v0.7.0`. Arcade v0.7.0
-declares an optional `@rb/halo` peer of `>=0.3.18`. Halo v0.3.19 already meets that peer.
+`package.json` pins `@rb/halo` at `v0.3.22` and `@rb/arcade` at `v0.9.0`. Arcade v0.9.0
+declares an optional `@rb/halo` peer of `>=0.3.18`. Halo v0.3.22 already meets that peer.
 `three` stays `0.185.1` and `troika-three-text` stays `0.52.4`.
 Halo still carries the settings window, the path-camera HUD, device input and the
 edge-pair ribbon `buildRibbonSurfaceGeometry`. In 0.185 `BatchedMesh.addGeometry` returns a geometry id, so
