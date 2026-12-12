@@ -629,16 +629,7 @@ function placeHelp() {
   const win = helpWindow();
   if (!win) return;
   helpPlaced = true;
-  if (win.y > -1000) return;
-  hudSystem.toggleHelp();
-  const layoutH = Number(hud.layoutH) || 0;
-  win.x = 16;
-  win.y = 302;
-  if (layoutH > win.h + 32) {
-    win.y = Math.min(win.y, Math.max(16, layoutH - win.h - 16));
-  }
-  win._helpHiddenX = win.x;
-  win._helpHiddenY = win.y;
+  if (helpOpen()) hudSystem.toggleHelp();
 }
 function liftHotbarTooltip() {
   const hud = hudSystem.hud;
@@ -694,7 +685,11 @@ function applyHudSkin(keys) {
 }
 applyHudSkin(["race", "settings", "help"]);
 
+let lastNear = 0, nearUntil = 0;
 function updateHud() {
+  if (ride.nearMisses > lastNear) nearUntil = performance.now() + 1600;
+  if (ride.nearMisses < lastNear) nearUntil = 0;
+  lastNear = ride.nearMisses;
   const district = districtAt(course, ride.s);
   const traveled = Math.max(0, ride.s - START_S);
   const best = Math.max(0, ride.best - START_S);
@@ -711,7 +706,8 @@ function updateHud() {
     lines.push(`Riders: ${partySlots.map(row => row.displayName).filter(Boolean).join(", ")}`);
     if (gate === "countdown") lines.push(`Start in ${Math.ceil(countdownLeft(heldStartsAt, Date.now()))}`);
   }
-  if (frameRate > 0) lines.push(`${Math.round(frameRate)} fps`);
+  if (performance.now() < nearUntil) lines.push("Near miss  +15");
+  else if (traveled < 30) lines.push("Steer left / right · Help on toolbar");
   lines.push(
     `${traveled.toFixed(0)} m    best ${best.toFixed(0)} m`,
     `crashes ${ride.crashes}   near ${ride.nearMisses}   bumps ${ride.bumps}   bonus ${Math.floor(ride.bonus || 0)}`,

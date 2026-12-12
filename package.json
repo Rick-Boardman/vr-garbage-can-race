@@ -1,6 +1,6 @@
 {
   "name": "garbage-can-race",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A person in a garbage can rolls downhill through a procedural town. Built with Grok 4.7 on @rb/halo.",
   "private": true,
   "license": "Apache-2.0",
@@ -21,8 +21,8 @@
     "check": "node scripts/check-imports.mjs"
   },
   "dependencies": {
-    "@rb/arcade": "github:Rick-Boardman/vr-arcade#v0.7.0",
-    "@rb/halo": "github:Rick-Boardman/vr-halo#v0.3.19",
+    "@rb/arcade": "github:Rick-Boardman/vr-arcade#v0.9.0",
+    "@rb/halo": "github:Rick-Boardman/vr-halo#v0.3.22",
     "three": "0.185.1",
     "troika-three-text": "0.52.4"
   }
