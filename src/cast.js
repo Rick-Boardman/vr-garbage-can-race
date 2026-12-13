@@ -1,4 +1,4 @@
-import { legWeights } from "@rb/arcade/gait";
+import { legWeights, bipedSides } from "@rb/arcade/gait";
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
@@ -82,10 +82,11 @@ export function weightedShape(source, female, young) {
   const g = source.clone(), p = g.attributes.position;
   const indices = [], weights = [], smooth = T.MathUtils.smoothstep;
   const height = female ? 1.69 : 1.8;
+  const legs = bipedSides(g, .74);
   const sleeve = sleeveMask(g, height * .69);
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i) / height;
-    const side = x < 0 ? 0 : 2;
+    const side = (legs[i] || x) < 0 ? 0 : 2;
     const width = female ? .166 : .193;
     const shoulder = smooth(Math.abs(x), width - .045, width + .042) * (1 - smooth(y, .77, .86));
     const arm = T.MathUtils.lerp(sleeve(i), shoulder, smooth(y, .63, .69));
