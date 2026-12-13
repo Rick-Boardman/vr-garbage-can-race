@@ -232,7 +232,7 @@ export function animatePerson(group, time) {
   setElbow(limbs.elbowL, 0.32 + Math.max(0, -swing) * 0.28);
   setElbow(limbs.elbowR, 0.32 + Math.max(0, swing) * 0.28);
   limbs.head.rotation.x = swing * 0.04 + nod;
-  group.position.y += Math.abs(swing) * 0.02;
+  // The weighted legs already raise the swinging foot. Keep the support foot planted.
   stride(group.userData.dog, swing);
   if (group.userData.dog) group.userData.dog.position.y = Math.abs(swing) * 0.05;
 }
@@ -432,13 +432,13 @@ export function createProps(THREE, materials) {
   // left the skin legs visible through the back when a step folded the shin.
   // Check: adult hem radius stays past 0.72, which clears a back-step calf.
   function addSkirt(group, THREE, material, { young, hipW }) {
-    const height = young ? 0.64 : 0.84;
-    const waistR = hipW * 0.56;
-    const hemR = Math.max(hipW * 1.15 + 0.28, young ? 0.56 : 0.8);
+    const height = young ? .52 : .67;
+    const waistR = hipW * .60;
+    const hemR = Math.max(hipW * 1.02, young ? .51 : .72);
     const thick = 0.018;
     const rings = 16;
     const segs = 84;
-    const folds = 7;
+    const folds = 12;
     const stride = segs + 1;
     const ringCount = rings + 1;
     const positions = [];
@@ -447,14 +447,14 @@ export function createProps(THREE, materials) {
       const inset = layer === 0 ? 0 : thick;
       for (let ring = 0; ring <= rings; ring += 1) {
         const t = ring / rings;
-        const flare = t * (.64 + .36 * t);
+        const flare = .27 * Math.sin(Math.min(1,t*3)*Math.PI/2) + .73*t*t;
         const base = waistR + (hemR - waistR) * flare;
         const y = height * (1 - t);
         for (let i = 0; i <= segs; i += 1) {
           const angle = (i / segs) * Math.PI * 2;
           const pleat = 1 + 0.06 * Math.cos(angle * folds + .46*t) * (0.2 + 0.8 * t);
-          const radius = Math.max(0.06, base * pleat - inset);
-          positions.push(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
+          const radius = Math.max(0.06, ring === 0 && layer === 1 ? waistR * .46 : base * pleat - inset);
+          positions.push(Math.cos(angle) * radius, y + (ring === 0 && layer === 1 ? .018 : -.009*t*Math.cos(angle*6)), Math.sin(angle) * radius*(.78+.16*t));
         }
       }
     }
@@ -572,7 +572,8 @@ export function createProps(THREE, materials) {
       }
     }
     if (blouse) {
-      const hem = formed(THREE, "soft", chestW + 0.1, 0.1, 0.26, shirt);
+      const hem = new THREE.Mesh(new THREE.CylinderGeometry(chestW*.43, hipW*.62, .115, 40, 3), shirt);
+      hem.scale.z = .79;
       hem.name = "person-blouse";
       hem.position.y = young ? 0.78 : 1.04;
       group.add(hem);

@@ -119,7 +119,15 @@
     </style>
     <link rel="stylesheet" href="./src/game-ui.css" />
   </head>
-  <body>
+  <body data-feedback-app="Garbage Can Race" data-feedback-site="netciv">
+<script type="module">
+  import { openFeedback } from "@rb/halo/src/ui/feedback.js";
+  const showFeedback = () => openFeedback(document.body.dataset.feedbackApp, "netciv");
+  document.addEventListener("open-feedback", showFeedback);
+  document.addEventListener("click", event => {
+    if (event.target.closest?.("[data-feedback]")) showFeedback();
+  });
+</script>
     <div id="splash">
       <img src="./docs/hero.png" alt="Garbage Can Race" />
     </div>

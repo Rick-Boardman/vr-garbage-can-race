@@ -832,6 +832,8 @@ export function createTown(THREE, scene, materials, props) {
   box.userData.shared = true;
 
   const asphalt = materials.lambert(0x555860, { flat: true });
+  const curbMat = materials.lambert(0x988b7c, { flat: true });
+  curbMat.side = THREE.DoubleSide;
   const sidewalkMat = materials.lambert(0xc8c2b6, { flat: true });
   const grassMat = materials.lambert(0x86a657, { flat: true });
   const yellow = materials.lambert(0xe6c84a, { flat: true });
@@ -923,7 +925,7 @@ export function createTown(THREE, scene, materials, props) {
         right: (sample) => Math.max(side * inner(sample), side * outer(sample)),
       });
       const walk = span(
-        (sample) => sample.halfWidth + 0.06,
+        (sample) => sample.halfWidth,
         (sample) => sample.halfWidth + 3.25,
       );
       const waterSide = theme === "ocean" && side === (mid.waterSide || 1);
@@ -938,6 +940,17 @@ export function createTown(THREE, scene, materials, props) {
       const shoulderMat = waterSide ? sandMat : theme === "forest" ? dirtMat : sidewalkMat;
       const yardMat = waterSide ? sandMat : theme === "forest" ? forestMat : grassMat;
       addRibbon(root, samples, walk.left, walk.right, 0.14, shoulderMat);
+      // Join both vertical faces to the exact sampled edges, including on hills.
+      for(const delta of [0,3.25]){
+        const rows=crossSectionsAlong(samples,s=>side*(s.halfWidth+delta+(delta?.06:-.06)),s=>side*(s.halfWidth+delta));
+        for(const row of rows){
+          row.rightPoint.y+=.14;
+          row.leftPoint.y-=.035;
+        }
+        const geo=buildRibbonSurfaceGeometry(rows,{closed:false});
+        const curb=new THREE.Mesh(geo,curbMat);
+        root.add(curb);
+      }
       addRibbon(root, samples, yard.left, yard.right, 0, yardMat);
       addRibbon(root, samples, edge.left, edge.right, 0.02, white);
       if (waterSide) {
@@ -1280,7 +1293,7 @@ export function createTown(THREE, scene, materials, props) {
         addBlock(sample, sidewalk, 0.95);
         fixed = true;
       } else {
-        place(root, person, sample, pose === "cross" ? 0 : sidewalk, 0.14, upright(sample, 1));
+        place(root, person, sample, pose === "cross" ? 0 : sidewalk, pose === "cross" ? 0 : .14, upright(sample, 1));
         if (pose === "walk" && rand() < 0.3) {
           const dog = props.createDog(rand);
           person.add(dog);
@@ -1737,11 +1750,9 @@ export function createTown(THREE, scene, materials, props) {
     if (actor.fixed || !actor.group) return;
     noteTravel(actor);
     const sample = sampleCourse(course, actor.s);
-    const lift = actor.pose === "bounce"
-      ? 0.14 + Math.max(0, actor.hop || 0)
-      : actor.pose === "fallen"
-        ? 0.08
-        : 0.14;
+    const edge = Math.abs(actor.offset) - sample.halfWidth;
+    const floor = edge > 0 && edge <= 3.25 ? .14 : 0;
+    const lift = floor + (actor.pose === "bounce" ? Math.max(0,actor.hop||0) : actor.pose === "fallen" ? .04 : 0);
     placeActor(actor, sample, actor.offset, lift);
     if (actor.kind === "animal" && actor.pose !== "fallen" && actor.pose !== "bounce" && isStepping(actor.travel)) {
       const bob = Math.sin(time * 3.4 + (actor.phase || 0));
