@@ -327,25 +327,23 @@ def body_profile(bottom, flare, belt, crown):
 def build_sedan(col):
     obj = replace_object(col, "gcr-sedan")
     bm = bmesh.new()
-    # Blender +Y is the hood (Three -Z). Roof crown stays at Z 1.24 so the
-    # cop light bar sits on it. Arches at Y -1.28 and 1.30 clear a tire whose
-    # top is near Z 0.66. The rocker between the arches tucks inboard of the tire.
+    # The belt and deck remain level over each wheel opening. The glazed
+    # passenger cell meets this shell at 0.84 m in createSedan.
     stations = [
-        (-2.08, (0.34, 0.46), (0.46, 0.58), (0.54, 0.52), (0.58, 0.14)),
-        (-1.78, (0.30, 0.66), (0.50, 0.88), (0.70, 0.84), (0.80, 0.26)),
-        (-1.60, (0.64, 0.52), (0.76, 0.98), (0.88, 0.90), (0.96, 0.30)),
-        (-1.28, (0.74, 0.48), (0.84, 1.02), (0.94, 0.90), (1.00, 0.28)),
-        (-0.96, (0.64, 0.52), (0.76, 0.98), (0.90, 0.88), (1.08, 0.34)),
-        (-0.45, (0.30, 0.62), (0.50, 0.90), (0.74, 0.82), (1.18, 0.36)),
-        (0.08, (0.32, 0.60), (0.52, 0.88), (0.76, 0.76), (1.24, 0.28)),
-        (0.58, (0.32, 0.62), (0.54, 0.90), (0.78, 0.80), (1.10, 0.32)),
-        (0.98, (0.64, 0.52), (0.78, 0.98), (0.90, 0.88), (0.98, 0.30)),
-        (1.30, (0.74, 0.48), (0.86, 1.02), (0.94, 0.88), (1.00, 0.26)),
-        (1.62, (0.64, 0.52), (0.78, 0.98), (0.86, 0.86), (0.92, 0.24)),
-        (1.88, (0.32, 0.70), (0.50, 0.92), (0.66, 0.88), (0.72, 0.18)),
-        (2.10, (0.36, 0.50), (0.50, 0.70), (0.58, 0.62), (0.62, 0.10)),
+        (-2.08, .32, .81, .76), (-1.94, .29, .90, .82),
+        (-1.68, .28, .94, .84), (-1.63, .53, .94, .84),
+        (-1.50, .66, .95, .84), (-1.28, .71, .95, .84),
+        (-1.06, .66, .95, .84), (-.93, .53, .94, .84),
+        (-.88, .27, .93, .84), (.88, .27, .93, .84),
+        (.93, .53, .94, .84), (1.06, .66, .95, .84),
+        (1.28, .71, .95, .84), (1.50, .66, .95, .84),
+        (1.63, .53, .94, .84), (1.68, .28, .94, .84),
+        (1.96, .30, .90, .79), (2.10, .34, .82, .73),
     ]
-    vehicle_loft(bm, [(y, body_profile(*guides)) for y, *guides in stations])
+    def profile(low, w, top):
+        return [(low, w-.09), (low+.024, w-.025), (low+.048, w),
+                (top-.065,w), (top-.025,w-.055), (top,w-.14), (top+.008,0.)]
+    vehicle_loft(bm, [(y, profile(low,w,top)) for y,low,w,top in stations])
     finish(bm, obj, 28)
     return obj
 
@@ -353,20 +351,15 @@ def build_sedan(col):
 def build_truck(col):
     obj = replace_object(col, "gcr-truck")
     bm = bmesh.new()
-    # Cab and hood only. The bed is its own mesh. The front tire is centered
-    # at Y 2.15 and stands about 0.75 tall, so that station's rocker is lifted
-    # while the windshield face above it stays tall (Three Z near -2.05).
-    stations = [
-        (0.20, (0.52, 0.72), (0.95, 0.98), (1.40, 0.94), (1.70, 0.32)),
-        (0.75, (0.46, 0.74), (0.95, 1.02), (1.42, 1.00), (1.76, 0.40)),
-        (1.35, (0.46, 0.72), (1.00, 1.04), (1.48, 1.00), (1.76, 0.38)),
-        (1.90, (0.82, 0.60), (1.10, 1.14), (1.55, 1.02), (1.74, 0.34)),
-        (2.15, (0.88, 0.56), (1.12, 1.16), (1.55, 1.04), (1.70, 0.30)),
-        (2.42, (0.76, 0.66), (1.02, 1.10), (1.18, 0.98), (1.26, 0.20)),
-        (2.84, (0.42, 0.84), (0.72, 1.06), (1.00, 1.02), (1.06, 0.14)),
-        (3.18, (0.40, 0.74), (0.62, 1.02), (0.98, 0.98), (1.04, 0.08)),
-    ]
-    vehicle_loft(bm, [(y, body_profile(*guides)) for y, *guides in stations])
+    # Separate the bonnet from the tall, square cab glazing.
+    stations = [(.18,.42,1.04,1.19),(.34,.39,1.095,1.21),
+                (1.68,.39,1.095,1.21),(1.76,.64,1.11,1.20),
+                (1.94,.79,1.14,1.18),(2.15,.82,1.14,1.16),
+                (2.36,.79,1.14,1.12),(2.54,.64,1.11,1.10),
+                (2.62,.39,1.09,1.09),(3.05,.39,1.06,1.04),(3.18,.42,.98,1.)]
+    vehicle_loft(bm, [(y,[(low,w-.14),(low+.06,w),(top-.12,w),
+                         (top-.04,w-.08),(top,w-.24),(top,0.)])
+                      for y,low,w,top in stations])
     finish(bm, obj, 28)
     return obj
 
@@ -426,15 +419,10 @@ def build_truck_bed(col):
 
 
 def bus_profile(skirt_z, skirt_x, side_x, roof_z):
-    # Nearly vertical sides. Heights are fractions of this station so a low
-    # nose cannot fold the window band back over the roof. The window band
-    # is pulled in so the glass sits in a channel.
-    win_x = side_x - 0.08
-    span = roof_z - skirt_z
-    marks = (0.0, 0.07, 0.22, 0.4, 0.76, 0.84, 0.93, 1.0)
-    heights = [skirt_z + span * mark for mark in marks]
-    widths = (skirt_x * 0.9, skirt_x, side_x, win_x, win_x, side_x, side_x * 0.92, 0.0)
-    return list(zip(heights, widths))
+    # Keep the glazing at the same elevation across both axles.
+    return [(skirt_z, skirt_x-.07), (skirt_z+.05, side_x-.04),
+            (skirt_z+.12,side_x), (1.18,side_x), (1.26,1.14),
+            (2.08,1.14), (2.13,side_x), (roof_z-.03,side_x-.09), (roof_z,0.)]
 
 
 def build_bus(col):
@@ -444,18 +432,19 @@ def build_bus(col):
     # proud and still in front of -4.6. Roof stays under 2.50. Skirts lift
     # over the axles at Y ±3.15; the sides stay flat.
     stations = [
-        (-4.62, 0.48, 1.05, 1.16, 2.20),
-        (-3.55, 0.86, 1.08, 1.20, 2.40),
+        (-4.62, .43, 1.05, 1.16, 2.32),
+        (-3.64,.42,1.12,1.20,2.4),
+        (-3.55, 0.61, 1.08, 1.20, 2.40),
         (-3.15, 0.92, 1.02, 1.20, 2.42),
-        (-2.75, 0.86, 1.08, 1.20, 2.40),
+        (-2.75,.61,1.08,1.20,2.40), (-2.65,.42,1.12,1.20,2.42),
         (-1.10, 0.42, 1.14, 1.22, 2.46),
         (0.40, 0.42, 1.14, 1.22, 2.46),
         (1.70, 0.42, 1.14, 1.22, 2.46),
-        (2.75, 0.86, 1.08, 1.20, 2.40),
+        (2.65,.42,1.12,1.20,2.42), (2.75,.61,1.08,1.20,2.40),
         (3.15, 0.92, 1.02, 1.20, 2.42),
-        (3.55, 0.86, 1.08, 1.20, 2.40),
+        (3.55,.61,1.08,1.20,2.40), (3.65,.42,1.12,1.20,2.4),
         (4.20, 0.46, 1.12, 1.20, 2.36),
-        (4.68, 0.50, 1.02, 1.14, 2.16),
+        (4.68, 0.50, 1.02, 1.14, 2.33),
     ]
     vehicle_loft(bm, [(y, bus_profile(skirt_z, skirt_x, side_x, roof_z)) for y, skirt_z, skirt_x, side_x, roof_z in stations])
     finish(bm, obj, 28)

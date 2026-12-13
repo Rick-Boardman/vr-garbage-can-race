@@ -334,9 +334,7 @@ export function createProps(THREE, materials) {
   function addLamp(group, x, y, z, w, h, lens, bezel, face) {
     const housing = scaledBox(w, h, 0.07, bezel);
     housing.position.set(x, y, z);
-    const bulb = new THREE.Mesh(sphere, lens);
-    const radius = Math.min(w, h) * 0.4;
-    bulb.scale.set(radius, radius * 0.82, radius * 0.38);
+    const bulb = scaledBox(w*.85, h*.72, .04, lens);
     bulb.position.set(x, y, z + face * 0.045);
     group.add(housing, bulb);
   }
@@ -820,7 +818,7 @@ export function createProps(THREE, materials) {
   function addWheels(group, points, scale = 1) {
     const wheels = [];
     const tire = materials.lambert(0x1b1b1b, { flat: false });
-    const radius = 0.32 * scale;
+    const radius = 0.344 * scale;
     const tireGeo = propGeo(THREE, "wheel");
     for (const [x, z] of points) {
       const pivot = new THREE.Group();
@@ -831,9 +829,16 @@ export function createProps(THREE, materials) {
       const hub = new THREE.Mesh(wheel, materials.standard(0xd5dbe2, { flat: true, roughness: 0.3, metalness: 0.72 }));
       hub.userData.hub = true;
       hub.rotation.z = Math.PI / 2;
-      hub.scale.set(scale * 0.38, scale * 0.38, scale * 0.22);
+      hub.scale.set(scale * 0.59, scale * 0.22, scale * 0.59);
       hub.position.x = Math.sign(x || 1) * 0.13 * scale;
       pivot.add(mesh, hub);
+      for (let i=0;i<5;i++) {
+        const spoke=scaledBox(.022*scale,.076*scale,.044*scale,tire);
+        const angle=i*Math.PI*.4;
+        spoke.position.set(Math.sign(x)*.158*scale,.114*Math.cos(angle)*scale,.114*Math.sin(angle)*scale);
+        spoke.rotation.x=angle;
+        pivot.add(spoke);
+      }
       pivot.userData.keep = true;
       group.add(pivot);
       wheels.push(pivot);
@@ -851,6 +856,54 @@ export function createProps(THREE, materials) {
     group.add(blob);
   }
 
+  // Join the beltline to the roof with raked glazing. All four panes and
+  // their pillars share the same corners, including after traffic batching.
+  function cabin(group, paint, trim, truck) {
+    const [base, top, bottomW, roofW, nose, tail, front, rear] = truck
+      ? [1.155, 1.76, 1.03, .98, -2.23, -.2, -2.02, -.26]
+      : [.828, 1.307, .817, .682, -1.05, 1.36, -.49, .88];
+    const lower = [[-bottomW,base,nose],[bottomW,base,nose],[bottomW,base,tail],[-bottomW,base,tail]];
+    const upper = [[-roofW,top,front],[roofW,top,front],[roofW,top,rear],[-roofW,top,rear]];
+    const roof = formed(THREE, "crisp", roofW*2+.08, .104, rear-front+.095, paint);
+    roof.position.set(0,top+.01,(front+rear)/2);
+    group.add(roof);
+    function pillar(a,b,width,material) {
+      const from = new THREE.Vector3(...a), to = new THREE.Vector3(...b);
+      const post = scaledBox(width,from.distanceTo(to),width,material);
+      post.position.copy(from).lerp(to,.5);
+      post.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),to.sub(from).normalize());
+      group.add(post);
+    }
+    for (let i=0;i<4;i++) {
+      const j=(i+1)%4;
+      const a=lower[i], b=lower[j], c=upper[j], d=upper[i];
+      pillar(a,d,.085,paint);
+      pillar(a,b,.048,trim);
+      if (truck && i===0) continue;
+      // A broken skyline reflected across the rake. Adjacent panes use
+      // the same seam and fold into the painted traffic batch.
+      const sky = materials.lambert(i%2 ? 0x486080 : 0x708eaf, {flat:true});
+      const shade = materials.lambert(i%2 ? 0x1c2c47 : 0x344a68, {flat:true});
+      const horizon = (low, high, t) => low.map((v,k) => v+(high[k]-v)*t);
+      const left = horizon(a,d,.49), right = horizon(b,c,.66);
+      for (const [p,q,r,t,mat] of [[a,b,right,left,shade],[left,right,c,d,sky]]) {
+        const g=new THREE.BufferGeometry();
+        g.setAttribute("position",new THREE.Float32BufferAttribute([...p,...t,...q,...t,...r,...q],3));
+        g.computeVertexNormals();
+        group.add(new THREE.Mesh(g,mat));
+      }
+    }
+    for (const side of [-1,1]) {
+      if (!truck) pillar([side*bottomW,base,.14],[side*roofW,top,.14],.08,trim);
+      const mirror=scaledBox(.19,.105,.15,trim);
+      mirror.position.set(side*(bottomW+.064),base+.11,nose+.33);
+      group.add(mirror);
+      const handle=scaledBox(.05,.04,.163,trim);
+      handle.position.set(side*(truck?1.095:.927),base-.12,truck?-.55:-.04);
+      group.add(handle);
+    }
+  }
+
   function createSedan(rand, style) {
     const cop = style === "cop";
     const paint = cop
@@ -861,33 +914,16 @@ export function createProps(THREE, materials) {
     const group = new THREE.Group();
     const bodyMat = materials.standard(paint, { flat: false, roughness: 0.42, metalness: 0.18 });
     const body = new THREE.Mesh(propGeo(THREE, "sedan"), bodyMat);
-    const shield = materials.lambert(0x354576, { flat: true });
-    const wind = scaledBox(1.16, 0.32, 0.035, shield);
-    wind.position.set(0, 0.9, -0.42);
-    wind.rotation.x = 0.48;
-    const rearGlass = scaledBox(1.05, 0.28, 0.035, shield);
-    rearGlass.position.set(0, 0.9, 0.42);
-    rearGlass.rotation.x = -0.46;
-    group.add(body, wind, rearGlass);
-    // Glass sits in the cabin, just proud of the belt, between the roof rails.
+    group.add(body);
     const seam = materials.lambert(0x1a1e22, { flat: true });
     const chrome = materials.standard(0xc5ccd1, { flat: true, roughness: 0.35, metalness: 0.55 });
-    for (const x of [-0.8, 0.8]) {
-      for (const z of [-0.1, 0.24]) {
-        const side = scaledBox(0.04, 0.32, 0.36, shield);
-        side.position.set(Math.sign(x) * 0.9, 0.9, z);
-        group.add(side);
-      }
-      const mullion = scaledBox(0.04, 0.26, 0.04, seam);
-      mullion.position.set(Math.sign(x) * 0.9, 0.9, 0.07);
-      const mirror = scaledBox(0.18, 0.07, 0.1, seam);
-      mirror.position.set(x * 1.28, 0.96, -0.35);
-      group.add(mullion, mirror);
-    }
-    for (const x of [-0.9, 0.9]) {
-      const belt = scaledBox(0.035, 0.045, 2.4, seam);
-      belt.position.set(x, 0.76, 0.05);
-      group.add(belt);
+    cabin(group, bodyMat, seam, false);
+    for (const side of [-1,1]) {
+      const sill = scaledBox(.05,.085,1.75,seam);
+      sill.position.set(side*.915,.33,0);
+      const joint = scaledBox(.02,.43,.018,seam);
+      joint.position.set(side*.931,.56,.14);
+      group.add(sill,joint);
     }
     const grille = scaledBox(0.78, 0.16, 0.05, seam);
     grille.position.set(0, 0.48, -2.12);
@@ -895,22 +931,30 @@ export function createProps(THREE, materials) {
     bumper.position.set(0, 0.34, -2.14);
     const rearBumper = scaledBox(1.35, 0.12, 0.1, chrome);
     rearBumper.position.set(0, 0.34, 2.12);
-    group.add(grille, bumper, rearBumper);
+    const plate = scaledBox(.47,.14,.03,materials.lambert(0xffe2a5));
+    plate.position.set(0,.515,2.1);
+    const trunkTrim = scaledBox(1.55,.037,.03,chrome);
+    trunkTrim.position.set(0,.687,2.09);
+    const airDam = scaledBox(.99,.095,.05,seam);
+    airDam.position.set(0,.284,-2.082);
+    group.add(grille, bumper, rearBumper, plate, trunkTrim, airDam);
     for (const y of [0.43, 0.48, 0.53]) {
       const slat = scaledBox(0.62, 0.022, 0.02, chrome);
       slat.position.set(0, y, -2.16);
       group.add(slat);
     }
     if (style === "stripe" || cop) {
-      const stripe = scaledBox(cop ? 0.18 : 0.32, 0.05, 4.25, materials.lambert(0xf7f7f7, { flat: true }));
-      stripe.position.y = 0.95;
-      group.add(stripe);
+      for (const side of [-1,1]) {
+        const stripe = scaledBox(.025,cop ? .3 : .09,1.68,materials.lambert(0xf7f7f7));
+        stripe.position.set(side*.935,.567,0);
+        group.add(stripe);
+      }
     }
     if (style === "taxi") {
       for (const side of [-1, 1]) {
         for (let i = 0; i < 13; i++) {
           const check = scaledBox(.035, .083, .114, seam);
-          check.position.set(.914 * side, .61 + .081 * (i % 2), (i - 6) * .114);
+          check.position.set(.937 * side, .61 + .081 * (i % 2), (i - 6) * .114);
           group.add(check);
         }
       }
@@ -924,21 +968,21 @@ export function createProps(THREE, materials) {
       group.add(sign, lamp);
     }
     if (cop) {
-      // The lofted roof peaks at 1.24. The bar sits on that crown.
+      // The base overlaps the roof edge.
       const bar = scaledBox(0.92, 0.1, 0.36, materials.lambert(0x141414, { flat: true }));
-      bar.position.set(0, 1.25, 0.15);
+      bar.position.set(0, 1.402, 0.15);
       const redMat = new THREE.MeshLambertMaterial({ color: 0xff2a2a, emissive: 0xff1a1a, emissiveIntensity: 0.35 });
       const blueMat = new THREE.MeshLambertMaterial({ color: 0x3a6dff, emissive: 0x2244ff, emissiveIntensity: 0.35 });
       const red = scaledBox(0.36, 0.16, 0.28, redMat);
-      red.position.set(-0.22, 1.33, 0.15);
+      red.position.set(-0.22, 1.498, 0.15);
       const blue = scaledBox(0.36, 0.16, 0.28, blueMat);
-      blue.position.set(0.22, 1.33, 0.15);
+      blue.position.set(0.22, 1.498, 0.15);
       group.add(bar, red, blue);
       group.userData.lights = { red, blue, on: rand() > 0.35 };
     }
-    for (const x of [-0.42, 0.42]) {
-      addLamp(group, x, 0.48, -2.12, 0.24, 0.12, materials.headlight, chrome, -1);
-      addLamp(group, x, 0.5, 2.12, 0.26, 0.12, materials.taillight, seam, 1);
+    for (const x of [-0.595, 0.595]) {
+      addLamp(group, x, 0.57, -2.12, 0.39, 0.18, materials.headlight, chrome, -1);
+      addLamp(group, x, 0.56, 2.10, 0.39, 0.17, materials.taillight, seam, 1);
     }
     addMuffler(group, { x: -0.38, y: 0.3, z: 1.55, length: 0.5, smoke: rand() < 0.15 });
     addWheels(group, [[-0.8, -1.28], [0.8, -1.28], [-0.8, 1.28], [0.8, 1.28]]);
@@ -1000,21 +1044,26 @@ export function createProps(THREE, materials) {
     const bumper = scaledBox(2.05, 0.18, 0.12, chrome);
     bumper.position.set(0, 0.42, -3.24);
     group.add(chassis, hood, bed, grille, bumper);
-    const shield = materials.lambert(0x163848, { flat: true });
-    for (const x of [-0.42, 0.42]) {
-      const wind = scaledBox(0.7, 0.42, 0.04, shield);
-      wind.userData.keep = true;
-      wind.position.set(x, 1.5, -2.08);
-      wind.rotation.x = 0.12;
+    cabin(group, bodyMat, dark, true);
+    const shield = materials.lambert(0x365978, { flat: true });
+    for (const x of [-.49,.49]) {
+      const wind=scaledBox(.966,.63,.04,shield);
+      wind.userData.keep=true;
+      wind.position.set(x,1.455,-2.128);
+      wind.rotation.x=.334;
       group.add(wind);
     }
-    for (const x of [-1.02, 1.02]) {
-      const win = scaledBox(0.05, 0.38, 0.5, shield);
-      win.position.set(Math.sign(x) * 1.08, 1.52, -1.05);
-      const mirror = scaledBox(0.22, 0.12, 0.1, dark);
-      mirror.position.set(x * 1.2, 1.55, -1.7);
-      group.add(win, mirror);
-    }
+    const divider=scaledBox(.064,.64,.065,dark);
+    divider.position.set(0,1.455,-2.135);
+    divider.rotation.x=.334;
+    group.add(divider);
+    const gate = scaledBox(2,.51,.065,bodyMat);
+    gate.position.set(0,.925,2.933);
+    const latch = scaledBox(.38,.089,.055,dark);
+    latch.position.set(0,1.05,2.982);
+    const bumperBack = scaledBox(2.13,.16,.18,chrome);
+    bumperBack.position.set(0,.585,2.98);
+    group.add(gate,latch,bumperBack);
     const liner = scaledBox(1.48, 0.05, 2.35, dark);
     liner.position.set(0, 0.74, 1.25);
     group.add(liner);
@@ -1058,7 +1107,7 @@ export function createProps(THREE, materials) {
       addLamp(group, x, 0.58, -3.2, 0.32, 0.16, materials.headlight, chrome, -1);
     }
     for (const x of [-0.48, 0.48]) {
-      addLamp(group, x, 0.95, 2.88, 0.22, 0.14, materials.taillight, dark, 1);
+      addLamp(group, x * 1.8, 0.91, 2.99, 0.18, 0.28, materials.taillight, dark, 1);
     }
     addWheels(group, [[-1.02, -2.15], [1.02, -2.15], [-1.02, 0.55], [1.02, 0.55], [-1.02, 1.7], [1.02, 1.7]], 1.12);
     addShadow(group, 1.6, 3.4);
@@ -1103,13 +1152,25 @@ export function createProps(THREE, materials) {
     const bezel = scaledBox(2.05, 0.78, 0.05, frameMat);
     bezel.position.set(0, 1.7, -4.74);
     group.add(bezel);
-    const stripe = scaledBox(2.42, 0.14, 8.4, materials.lambert(0xf4f1ea, { flat: true }));
+    const stripe = scaledBox(2.46, 0.14, 8.4, materials.lambert(0xf4f1ea, { flat: true }));
     stripe.position.set(0, 1.2, 0.2);
     const bumper = scaledBox(2.2, 0.16, 0.12, materials.standard(0xc5ccd1, { flat: true, roughness: 0.35, metalness: 0.5 }));
     bumper.position.set(0, 0.42, -4.78);
     const roofRidge = scaledBox(1.55, 0.12, 6.4, materials.lambert(0x2a3138, { flat: true }));
     roofRidge.position.set(0, 2.48, 0.25);
     group.add(stripe, bumper, roofRidge);
+    for (const y of [.58,.67,.76,.85,.94]) {
+      const vent = scaledBox(1.01,.047,.055,frameMat);
+      vent.position.set(0,y,-4.69);
+      group.add(vent);
+    }
+    for (const side of [-1,1]) {
+      const rail = scaledBox(.09,.085,.55,frameMat);
+      rail.position.set(side*1.13,2.02,-4.74);
+      const mirror = scaledBox(.21,.39,.112,frameMat);
+      mirror.position.set(side*1.18,1.86,-4.97);
+      group.add(rail,mirror);
+    }
     for (const z of [-2.6, -0.8, 1.0, 2.8]) {
       const lamp = scaledBox(0.1, 0.08, 0.1, materials.lambert(0xffb03a, { flat: true, emissive: 0xff8a1a }));
       lamp.position.set(0, 2.62, z);
@@ -1117,9 +1178,12 @@ export function createProps(THREE, materials) {
     }
     for (const y of [0.9, 1.2, 1.5]) {
       const vent = scaledBox(1.35, 0.08, 0.05, frameMat);
-      vent.position.set(0, y, 4.96);
+      vent.position.set(0, y, 4.63);
       group.add(vent);
     }
+    const rear = scaledBox(1.95,.59,.068,pane);
+    rear.position.set(0,1.84,4.63);
+    group.add(rear);
     const shield = materials.lambert(0x7ec8e8, { flat: true, opacity: 0.94, emissive: 0x163848 });
     for (const x of [-0.5, 0.5]) {
       const windshield = scaledBox(0.88, 0.7, 0.05, shield);
@@ -1995,8 +2059,11 @@ export function createProps(THREE, materials) {
   }
 
   function pruneEmpty(object, root) {
+    // Joint groups have no drawable children once the skin is bound.
+    // As in fold(), leave the entire moving hierarchy intact.
+    if (object.userData?.actor) return;
     for (const child of [...object.children]) pruneEmpty(child, root);
-    if (object === root || object.isMesh || object.userData?.actor) return;
+    if (object === root || object.isMesh) return;
     if (object.userData?.exhaust || object.userData?.lights) return;
     if (object.children.length === 0) object.removeFromParent();
   }

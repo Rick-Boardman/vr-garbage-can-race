@@ -2,7 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { weightedShape } from "../src/cast.js";
+import * as THREE from "three";
+import { createProps, animatePerson } from "../src/props.js";
+import { createMaterials } from "../src/materials.js";
+import { loadCast, weightedShape } from "../src/cast.js";
 
 test("race suit fingers follow the elbow without dragging the hips", async () => {
   for (const name of ["villager", "racer"]) {
@@ -35,6 +38,42 @@ test("race suit fingers follow the elbow without dragging the hips", async () =>
         }
       }
       assert.ok(fingers > 10);
+    }
+  }
+});
+
+test("street compilation keeps every skeleton joint attached far from the origin", async t => {
+  const loader = new GLTFLoader();
+  loader.register(parser => ({
+    name: "geometry-only",
+    beforeRoot() { for (const mesh of parser.json.meshes) delete mesh.primitives[0].material; },
+  }));
+  t.mock.method(GLTFLoader.prototype, "loadAsync", async path => {
+    const file = await readFile(new URL("../" + path, import.meta.url));
+    const model = await loader.parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.length), "");
+    model.scene.getObjectByProperty("isMesh", true).material.map = new THREE.Texture();
+    return model;
+  });
+  await loadCast();
+  const props = createProps(THREE, createMaterials(THREE));
+  const chunk = new THREE.Group();
+  for (const roll of [.25, .75]) {
+    const actor = props.createPerson(() => roll, "walk");
+    actor.userData.actor = true;
+    actor.position.set(34, 8, -365 * roll);
+    chunk.add(actor);
+  }
+  props.compile(chunk);
+  for (const actor of chunk.children) {
+    const suit = actor.getObjectByName("race-suit");
+    for (const joint of suit.skeleton.bones) assert.ok(actor.getObjectById(joint.id), "detached joint");
+    for (const pose of ["walk", "wave", "sit", "fallen"]) {
+      actor.userData.pose = pose;
+      animatePerson(actor, 1.6);
+      actor.position.x += 4;
+      actor.updateMatrixWorld(true);
+      suit.computeBoundingBox();
+      assert.ok(suit.boundingBox.getSize(new THREE.Vector3()).length() < 3, pose);
     }
   }
 });

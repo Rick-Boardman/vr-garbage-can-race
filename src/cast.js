@@ -1,3 +1,4 @@
+import { legWeights } from "@rb/arcade/gait";
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
@@ -14,13 +15,14 @@ export async function loadCast() {
     source.material.map.anisotropy = 4;
     if (name !== "racer" && name !== "villager") {
       const g = source.geometry, p = g.attributes.position;
-      const hip = { cattle: .79, sheep: .47, dog: .36 }[name];
+      const hip = { cattle: .59, sheep: .37, dog: .26 }[name];
+      const feet = legWeights(g, hip);
       g.morphTargetsRelative = true;
       g.morphAttributes.position = [-1, 1].map(sign => {
         const delta = [];
         for (let i = 0; i < p.count; i++) {
-          const side = Math.sign(p.getX(i) * p.getZ(i)) * sign;
-          const step = hip * .31 * (1 - T.MathUtils.smoothstep(p.getY(i), 0, hip));
+          const side = feet[i] * sign;
+          const step = hip * .25;
           delta.push(0, Math.max(0, side) * step * .32, side * step);
         }
         return new T.Float32BufferAttribute(delta, 3);
