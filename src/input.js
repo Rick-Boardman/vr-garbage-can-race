@@ -1,5 +1,5 @@
 // Ride input is steer (-1 left .. +1 right) and throttle (-1 brake .. +1 tuck).
-// Desktop keys are Halo's set: A/D steer, W/Shift tuck, S brake.
+// Desktop keys are Halo's set: A/D steer, W tuck, Shift boosts, S brake.
 // X toggles Halo's autowalk. That latch is forward. With it off, and with
 // no move key down, throttle stays 0 so a stop stays a stop.
 // VR: the lower hand steers that way. Both hands below the head speed up;
@@ -36,7 +36,7 @@ export function onFootJump(keys) {
 export function inputFromKeys({ keys, autoWalk = false, lookSteer = null }) {
   let steer = keyAxis(keys, { negative: ["A"], positive: ["D"] });
   let throttle = 0;
-  if (anyKeyDown(keys, ["W", "Shift"]) || autoWalk) throttle += 1;
+  if (anyKeyDown(keys, ["W"]) || autoWalk) throttle += 1;
   if (anyKeyDown(keys, ["S"])) throttle -= 1;
   if (lookSteer) {
     if (steer === 0) steer = lookSteer.steer;

@@ -316,7 +316,9 @@ test("hands, tilt, and keys steer with the documented signs", () => {
   assert.ok(inputFromKeys({ keys: new Set(["D"]) }).steer > 0);
   assert.equal(inputFromKeys({ keys: new Set(["W"]) }).throttle, 1);
   assert.equal(inputFromKeys({ keys: new Set(["S"]) }).throttle, -1);
-  assert.equal(inputFromKeys({ keys: new Set(["Shift"]) }).throttle, 1);
+  assert.equal(inputFromKeys({ keys: new Set(["Shift"]) }).throttle, 0);
+  assert.equal(inputFromKeys({ keys: new Set(["Shift", "A"]) }).throttle, 0);
+  assert.equal(inputFromKeys({ keys: new Set(["Shift", "S"]) }).throttle, -1);
   assert.equal(inputFromKeys({ keys: new Set(["X"]) }).throttle, 0);
   assert.equal(inputFromKeys({ keys: new Set(), autoWalk: true }).throttle, 1);
   assert.equal(inputFromKeys({ keys: new Set(), autoWalk: false }).throttle, 0);

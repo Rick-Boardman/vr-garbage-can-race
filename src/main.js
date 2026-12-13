@@ -1,3 +1,4 @@
+import { travelPace } from "@rb/halo/src/input/travel.js";
 import { loadCast } from "./cast.js";
 import { splitTimes } from "@rb/arcade/simulation";
 import * as THREE from "three";
@@ -549,7 +550,7 @@ if (enterVrButton) {
 
 hudSystem.setHelpOverrideLines([
   "In the can",
-  "A and D steer. W or Shift goes faster. S brakes.",
+  "A and D steer. W tucks. S brakes. Hold Shift for full input.",
   "The road splits. Steer to one side. The two roads meet again.",
   "X toggles auto walk. Space hops out of the can.",
   "Drag looks around. N starts a new hill.",
@@ -1058,6 +1059,14 @@ function sampleInput(presenting) {
     selected.jump = true;
   }
   selected.strafe = footStrafe(selected.source, !!ride.eject, keys.strafe, selected.strafe);
+  if (selected.source === "keys" && travelPace(navigation.keysDown) === 1) {
+    const held = key => navigation.keysDown.has(key);
+    if (held("W") || (ride.eject && held("S"))) selected.throttle *= .7;
+    if (held("A") || held("D")) {
+      if (ride.eject) selected.strafe *= .7;
+      else selected.steer *= .7;
+    }
+  }
   if (presenting && ride.eject && selected.source !== "vr-walk") {
     selected.steer = inputFromVrTurn(rightStick ? rightStick.x : 0);
   }

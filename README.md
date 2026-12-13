@@ -31,7 +31,7 @@ Grok 4.7 then:
 
 - Read the installed Halo 0.2.0 sources before writing the race: scene bootstrap, the rig, desktop navigation, controller parenting, and the HUD. Desktop look is Halo's scheme: mouse drag, Q/E yaw, R/F pitch, plus the WASD, Shift, and X keys Halo already records.
 - Set Halo locomotion speed to zero. Those keys and the VR sticks still update Halo's input state, and the ride reads that state. The rig stays on the hill because the game writes its position every frame.
-- Mapped the ride onto that input. A and D steer. W, Shift, and X tuck to go faster. S brakes. V or 1, 2, and 3 switch the camera. N starts a new hill.
+- Mapped the ride onto that input. A and D steer. W and X tuck to go faster. S brakes. V or 1, 2, and 3 switch the camera. N starts a new hill.
 - Built the endless course, three district types, traffic, pedestrians, potholes, the rider, and dawn-to-night lighting. The opening district stays day or dawn so the first stretch is readable. Later districts include dusk and night. Night stays lit enough to play. Buildings, cars, people, and the can are procedural meshes and canvas textures.
 - Fed VR from Halo's controller poses. The lower hand steers to that side. Dropping both controllers speeds up. Raising them slows down. The headset still looks around. Phone tilt uses `DeviceOrientation` after a user gesture, including the iOS permission request. If tilt is denied on a coarse pointer, look offset steers and look pitch throttles.
 - Drew the race readout in Halo's WebGL HUD: a HILL window and a hotbar with CAM and NEW. The debug and help slots are not reserved. Phone tilt is the phone itself, after the browser allows motion.
@@ -163,7 +163,7 @@ baseline charge; it uses existing static, API and WebSocket traffic.
 | --- | --- |
 | Mouse drag, Q/E, R/F | Look, through Halo |
 | A / D | Steer left / right |
-| W, Shift, or X | Tuck, and go faster. X is Halo's auto-walk |
+| W or X | Tuck. Hold Shift with movement keys for full input. X is Halo's auto-walk |
 | S | Brake |
 | V, or 1 / 2 / 3 | First person, just behind, way back |
 | N, or the NEW slot | New hill. The session best remains |
