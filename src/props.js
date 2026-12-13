@@ -247,10 +247,10 @@ export function createProps(THREE, materials) {
   const sphere = new THREE.SphereGeometry(1, 8, 6);
   const cone = new THREE.ConeGeometry(1, 1, 7);
   const shadowGeo = new THREE.CircleGeometry(1, 12);
-  const hatBrimGeo = new THREE.CylinderGeometry(0.16, 0.17, 0.018, 16);
-  const hatCrownGeo = new THREE.CylinderGeometry(0.1, 0.12, 0.14, 10);
-  const hatBandGeo = new THREE.CylinderGeometry(0.125, 0.125, 0.028, 10);
-  const hatSkullGeo = new THREE.SphereGeometry(0.028, 6, 5);
+  const hatBrimGeo = new THREE.CylinderGeometry(0.16, 0.17, 0.018, 48);
+  const hatCrownGeo = new THREE.CylinderGeometry(0.1, 0.12, 0.14, 40);
+  const hatBandGeo = new THREE.CylinderGeometry(0.125, 0.125, 0.028, 40);
+  const hatSkullGeo = new THREE.SphereGeometry(0.028, 16, 12);
   for (const geometry of [box, foliage, headGeo, chunky, trunk, wheel, sphere, cone, shadowGeo, hatBrimGeo, hatCrownGeo, hatBandGeo, hatSkullGeo]) {
     geometry.userData.shared = true;
   }
@@ -295,16 +295,33 @@ export function createProps(THREE, materials) {
     // The round brim only covers the skull. The three cocked flaps are the
     // tricorn points and they stick out past the head.
     // Positive rotation.x lifts the -z edge. Check: local z=-0.5 ends above the brim.
-    const front = scaledBox(0.22, 0.022, 0.3, cloth);
+    // Tailored felt with a rolled gilt edge. Local axes preserve the fit
+    // and bend of each panel as the head turns.
+    function cockade(width,depth,side){
+      const g=new THREE.SphereGeometry(.5,36,16);
+      const p=g.attributes.position;
+      for(let i=0;i<p.count;i++){
+        const x=p.getX(i),z=p.getZ(i),u=side?z:x;
+        p.setY(i,p.getY(i)+u*u*3.6);
+      }
+      g.computeVertexNormals();
+      const panel=new THREE.Mesh(g,cloth);
+      panel.scale.set(width,.022,depth);
+      const trim=new THREE.Mesh(g,gold);
+      trim.scale.set(1.04,.85,1.04);
+      panel.add(trim);
+      return panel;
+    }
+    const front = cockade(.36,.34,false);
     front.name = "person-pirate-front";
     front.position.set(0, 0.1, -0.24);
     front.rotation.x = 0.95;
     // Negative rotation.z lifts the -x edge. Positive lifts the +x edge.
-    const left = scaledBox(0.28, 0.022, 0.16, cloth);
+    const left = cockade(.32,.38,true);
     left.name = "person-pirate-left";
     left.position.set(-0.22, 0.08, 0.02);
     left.rotation.z = -0.95;
-    const right = scaledBox(0.28, 0.022, 0.16, cloth);
+    const right = cockade(.32,.38,true);
     right.name = "person-pirate-right";
     right.position.set(0.22, 0.08, 0.02);
     right.rotation.z = 0.95;
@@ -320,7 +337,14 @@ export function createProps(THREE, materials) {
     eyeR.position.set(0.012, 0.004, -0.02);
     skull.add(cranium, eyeL, eyeR);
 
-    const feather = scaledBox(0.02, 0.28, 0.05, featherMat);
+    const feather = new THREE.Mesh(new THREE.SphereGeometry(.5,16,22),featherMat);
+    feather.scale.set(.024,.32,.078);
+    const plume=feather.geometry.attributes.position;
+    for(let i=0;i<plume.count;i++){
+      const y=plume.getY(i);
+      plume.setZ(i,plume.getZ(i)+y*y*1.55);
+    }
+    feather.geometry.computeVertexNormals();
     feather.name = "person-pirate-feather";
     feather.position.set(-0.16, 0.24, 0.04);
     feather.rotation.x = 0.4;
@@ -411,9 +435,9 @@ export function createProps(THREE, materials) {
     const height = young ? 0.64 : 0.84;
     const waistR = hipW * 0.56;
     const hemR = Math.max(hipW * 1.15 + 0.28, young ? 0.56 : 0.8);
-    const thick = 0.05;
-    const rings = 8;
-    const segs = 24;
+    const thick = 0.018;
+    const rings = 16;
+    const segs = 84;
     const folds = 7;
     const stride = segs + 1;
     const ringCount = rings + 1;
@@ -423,12 +447,12 @@ export function createProps(THREE, materials) {
       const inset = layer === 0 ? 0 : thick;
       for (let ring = 0; ring <= rings; ring += 1) {
         const t = ring / rings;
-        const flare = t * t * (3 - 2 * t);
+        const flare = t * (.64 + .36 * t);
         const base = waistR + (hemR - waistR) * flare;
         const y = height * (1 - t);
         for (let i = 0; i <= segs; i += 1) {
           const angle = (i / segs) * Math.PI * 2;
-          const pleat = 1 + 0.06 * Math.cos(angle * folds) * (0.2 + 0.8 * t);
+          const pleat = 1 + 0.06 * Math.cos(angle * folds + .46*t) * (0.2 + 0.8 * t);
           const radius = Math.max(0.06, base * pleat - inset);
           positions.push(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
         }
@@ -459,6 +483,7 @@ export function createProps(THREE, materials) {
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
     const cloth = material.clone();
+    cloth.flatShading = false;
     cloth.side = THREE.DoubleSide;
     cloth.transparent = false;
     cloth.opacity = 1;
