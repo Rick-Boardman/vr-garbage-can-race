@@ -16,7 +16,11 @@ export function createGameUi({ onLook, onAlone }) {
   const status = document.createElement("p");
   status.setAttribute("role", "status");
   const host = document.createElement("div");
-  entry.append(solo, status, host);
+  const feedback = document.createElement("button");
+  feedback.type = "button";
+  feedback.dataset.feedback = "";
+  feedback.textContent = "Feedback";
+  entry.append(solo, feedback, status, host);
   const countdown = document.createElement("p");
   countdown.id = "start-countdown";
   countdown.hidden = true;

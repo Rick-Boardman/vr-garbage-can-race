@@ -94,6 +94,8 @@ const HOTBAR = {
   help: 4,
   leave: 5,
   lobby: 6,
+  feedback: 7,
+  tilt: 8,
 };
 function readBest() {
   try {
@@ -113,7 +115,7 @@ function writeBest(value) {
 }
 
 function isCoarse() {
-  return window.matchMedia?.("(pointer: coarse)")?.matches === true;
+  return navigator.maxTouchPoints > 0 || window.matchMedia?.("(any-pointer: coarse)")?.matches === true;
 }
 
 const params = new URLSearchParams(window.location.search);
@@ -225,6 +227,7 @@ const api = {
       time: posed?.time ?? "",
       seed: course.seed,
       source: pending.source,
+      steer: pending.steer,
       gate,
       room: partyClient.code,
       startsAt: heldStartsAt || null,
@@ -319,6 +322,7 @@ function poseXFor(sources) {
 const tilt = createOrientationInput({
   win: window,
   status: { get: () => lobby.getStatus(), set: (text) => lobby.setStatus(text) },
+  calibrate: { roll: true, pitch: true },
   messages: TILT_MESSAGES,
   logPrefix: TILT_LOG,
 });
@@ -331,6 +335,10 @@ window.addEventListener("pointerdown", (event) => {
   else if (event.pointerType === "mouse" || event.pointerType === "pen") dragIsTouch = false;
 });
 tilt.bindGestures(window, { when: () => isCoarse() });
+if (isCoarse() && window.DeviceOrientationEvent && !window.DeviceOrientationEvent.requestPermission) {
+  void tilt.enable();
+}
+window.screen.orientation?.addEventListener("change", () => tilt.resetNeutral());
 
 function releaseHeldKey(event) {
   const keys = navigation?.keysDown;
@@ -446,7 +454,7 @@ const boot = createSceneHudBootstrap({
     uiPreset: "minimal",
     vrLayoutW: VR_LAYOUT_W,
     vrLayoutH: VR_LAYOUT_H,
-    hotbarSlotCount: 7,
+    hotbarSlotCount: isCoarse() ? 9 : 8,
     reserveSystemHotbarSlots: false,
 
     onHotbarSlot({ index }) {
@@ -458,6 +466,12 @@ const boot = createSceneHudBootstrap({
       else if (index === HOTBAR.leave) {
         if (partyMode === "host" || partyMode === "player") beginLeave();
       } else if (index === HOTBAR.lobby) backToLobby();
+      else if (index === HOTBAR.feedback) document.dispatchEvent(new Event("open-feedback"));
+      else if (index === HOTBAR.tilt) {
+        tilt.resetNeutral();
+        void tilt.enable();
+        hudSystem.setWindowCollapsed("race", false);
+      }
     },
     onEnterVR() {
       vrSeatEye = null;
@@ -576,7 +590,8 @@ hudSystem.setHelpOverrideLines([
   "",
   "Phone",
   "Tilt the phone to steer. Tip the top away to go faster, toward you to brake.",
-  "Tap once and allow motion when the browser asks. Tilt needs https.",
+  "Tap Tilt to enable motion or center steering. Hold the phone still while centering.",
+  "Tap the speech bubble to leave feedback.",
 ]);
 hudSystem.setWindowHidden("status", true);
 hudSystem.setWindowHidden("debug", true);
@@ -589,6 +604,8 @@ hudSystem.setHotbarItems([
   { shortLabel: "HELP", tooltip: "How to play", iconTexture: hotbarIcons.help, showNumber: false },
   { shortLabel: "LEAVE", tooltip: "Leave the room", iconTexture: hotbarIcons.leave, showNumber: false, interactive: false, bgOpacity: 0.34, outlineOpacity: 0.28 },
   { shortLabel: "LOBBY", tooltip: "Lobby", iconTexture: hotbarIcons.lobby, showNumber: false },
+  { shortLabel: "FEEDBACK", tooltip: "Feedback and suggestions", iconTexture: hotbarIcons.feedback, showNumber: false },
+  ...(isCoarse() ? [{ shortLabel: "TILT", tooltip: "Enable or center tilt steering", iconTexture: hotbarIcons.tilt, showNumber: false }] : []),
 ]);
 // Settings boots off the screen. Opening it here is what put GRAPHICS up
 // before the rider asked for it.
@@ -785,8 +802,9 @@ function updateHud() {
     `Crashes ${ride.crashes}    bumps ${ride.bumps}`,
     `Near misses ${ride.nearMisses}    bonus ${Math.floor(ride.bonus || 0)}`,
   );
+  if (isCoarse()) lines.unshift(tiltInput() ? "Tilt active · Tap Tilt to center" : "Hold level and tap Tilt");
   for (const line of tilt.note.split("\n")) {
-    if (line) lines.push(line);
+    if (line) lines.unshift(line);
   }
   if (hillNote) {
     for (const line of hillNote.split("\n")) {

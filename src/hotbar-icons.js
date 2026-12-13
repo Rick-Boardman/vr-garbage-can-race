@@ -9,6 +9,21 @@ const BRASS = "#e8c97a";
 
 export function createHotbarIcons(THREE) {
   return {
+    feedback: paint(THREE, ctx => {
+      round(ctx, 17, 20, 94, 68, 15);
+      ctx.fillStyle = INK;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(39, 80); ctx.lineTo(36, 111); ctx.lineTo(72, 80); ctx.fill();
+      ctx.fillStyle = PLATE;
+      for (const x of [41, 64, 87]) { ctx.beginPath(); ctx.arc(x, 54, 7, 0, Math.PI*2); ctx.fill(); }
+    }),
+    tilt: paint(THREE, ctx => {
+      ctx.fillStyle = INK;
+      ctx.font = "bold 42px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("TILT", 64, 80);
+    }),
     camera: paint(THREE, drawCamera),
     course: paint(THREE, drawCourse),
     gear: paint(THREE, drawGear),

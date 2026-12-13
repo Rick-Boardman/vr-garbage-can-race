@@ -36,7 +36,7 @@ export function createDresser({ onLook } = {}) {
   const hintTurn = document.createElement("span");
   hintTurn.textContent = "Drag to turn. Scroll to zoom.";
   const hintPan = document.createElement("span");
-  hintPan.textContent = "Shift-drag or right-drag to pan.";
+  hintPan.textContent = "Right-drag to pan.";
   previewHint.append(hintTurn, hintPan);
   const previewClose = document.createElement("button");
   previewClose.type = "button";
@@ -540,8 +540,8 @@ function mountPreview(canvas) {
   let lastY = 0;
   canvas.addEventListener("pointerdown", (event) => {
     if (event.button > 2) return;
-    // Left drag orbits. Shift, Alt, or the right or middle button pans.
-    dragMode = event.button === 0 && !event.shiftKey && !event.altKey ? "orbit" : "pan";
+    // Left drag orbits. Right drag pans.
+    dragMode = event.button === 2 ? "pan" : "orbit";
     lastX = event.clientX;
     lastY = event.clientY;
     canvas.setPointerCapture(event.pointerId);
@@ -554,7 +554,7 @@ function mountPreview(canvas) {
     const dy = event.clientY - lastY;
     lastX = event.clientX;
     lastY = event.clientY;
-    if (dragMode === "pan" || event.shiftKey || event.altKey) {
+    if (dragMode === "pan") {
       panBy(dx, dy);
       return;
     }
