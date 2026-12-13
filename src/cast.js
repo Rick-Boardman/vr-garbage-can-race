@@ -183,6 +183,8 @@ export function dress(group, style, shirt, face, hair) {
     lock.position.z += .087 * fit;
     lock.rotation.x = -.17;
   }
+  // Keep the authored hat's nested trim and face emblem as well as its shell.
+  hat?.traverse(part=>{ if(part.isMesh && !part.name) part.name="person-pirate-detail"; });
   const remove = [];
   group.traverse(node => {
     if (!node.isMesh || node.parent === glasses || /^person-(pirate|skirt|hair-long|hair-bun|blouse)/.test(node.name)) return;
