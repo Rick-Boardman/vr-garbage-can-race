@@ -113,8 +113,8 @@ export function createDresser({ onLook } = {}) {
 
   const setup = document.createElement("div");
   setup.className = "gcr-dresser";
-  const feedback=document.createElement("a");
-  feedback.href="/contact";feedback.target="_blank";feedback.rel="noopener";
+  const feedback=document.createElement("button");
+  feedback.type="button";feedback.dataset.feedback="";
   feedback.textContent="Feedback · Garbage Can Race";
   setup.append(styleToggle, dresser, feedback);
   let host = null;

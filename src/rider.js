@@ -163,9 +163,11 @@ export function createRider(THREE, materials, props, look = null) {
     const length = Math.hypot(fx, fz) || 1;
     const fxx = fx / length;
     const fzz = fz / length;
+    const groundY = bodySample.y + (Math.abs(bodyOffset) > bodySample.halfWidth &&
+      Math.abs(bodyOffset) <= bodySample.halfWidth + 3.25 ? .14 : 0);
     person.position.set(
       bodySample.x + bodySample.right.x * bodyOffset,
-      bodySample.y + bodyHop - 0.1 * personScale,
+      groundY + bodyHop,
       bodySample.z + bodySample.right.z * bodyOffset,
     );
     // Right of a horizontal facing (fx, fz) is (-fz, 0, fx).
@@ -187,7 +189,7 @@ export function createRider(THREE, materials, props, look = null) {
     }
     person.userData.pose = onFootPose({ tumbling, moving });
     person.visible = showPerson;
-    shadow.position.set(person.position.x, bodySample.y + 0.04, person.position.z);
+    shadow.position.set(person.position.x, groundY + 0.025, person.position.z);
     parkName(showPerson);
   }
 
@@ -342,7 +344,7 @@ function skirtTuckFor(person, shape, canScale, seatedY) {
   if (hem <= 0 || personScale <= 0) return 1;
   const canY = (seatedY + skirt.position.y * personScale) / canScale;
   const clearance = shape === "barrel"
-    ? Math.max(0.24, barrelRadiusAt(canY) - 0.05)
+    ? Math.max(0.24, barrelRadiusAt(canY) - 0.08)
     : (SKIRT_CLEARANCE[shape] || 0.36);
   const limit = clearance * canScale;
   const worldHem = hem * personScale;
