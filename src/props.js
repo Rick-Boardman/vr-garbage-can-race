@@ -1,3 +1,4 @@
+import { solveStride } from "@rb/arcade/gait";
 import { animalModel, dress, stride } from "./cast.js";
 import { branchGeometry, sprayTexture } from "@rb/arcade/grove";
 import { HAIR_DRAW, OLD_HAIR, SKIN_DRAW, faceHex, freckleHex, mixHex } from "./looks.js";
@@ -118,6 +119,10 @@ export function animatePerson(group, time) {
   }
   const limbs = group.userData.limbs;
   if (!limbs) return;
+  for(const hip of [limbs.legL,limbs.legR]){
+    hip.userData.restHeight??=hip.position.y;
+    hip.position.y=hip.userData.restHeight;
+  }
   const nod = group.userData.headPitch || 0;
   const phase = group.userData.phase || 0;
   const flop = group.userData.flop;
@@ -221,12 +226,17 @@ export function animatePerson(group, time) {
     limbs.head.rotation.x = 0.3 + nod;
     return;
   }
-  const swing = Math.sin(time * 7.4 + phase);
-  // The forward leg bends. The back leg stays nearly straight so the foot reaches the road.
-  limbs.legL.rotation.x = swing * 0.32;
-  limbs.legR.rotation.x = -swing * 0.32;
-  setKnee(limbs.kneeL, 0.06 + Math.max(0, swing) * 1.15);
-  setKnee(limbs.kneeR, 0.06 + Math.max(0, -swing) * 1.15);
+  const angle=time*7.4+phase, wave=Math.sin(angle);
+  const swing=wave*(1.5-.5*wave*wave);
+  const upper=-limbs.kneeL.position.y,lower=upper<.3?.22:.38;
+  for(const side of [1,-1]){
+    const {hip,knee}=solveStride(side*swing,side*Math.cos(angle)**3,upper*.68,upper,lower,upper*.31);
+    const left=side===1;
+    const joint=left?limbs.legL:limbs.legR;
+    joint.rotation.x=hip;
+    joint.position.y-=upper+lower-Math.sqrt((upper+lower)**2-(upper*.68)**2)+.003;
+    setKnee(left?limbs.kneeL:limbs.kneeR,knee);
+  }
   limbs.armL.rotation.set(-swing * 0.48, 0, 0.08);
   limbs.armR.rotation.set(swing * 0.48, 0, -0.08);
   setElbow(limbs.elbowL, 0.32 + Math.max(0, -swing) * 0.28);
@@ -309,6 +319,7 @@ export function createProps(THREE, materials) {
       panel.scale.set(width,.022,depth);
       const trim=new THREE.Mesh(g,gold);
       trim.scale.set(1.04,.85,1.04);
+      trim.name="person-pirate-braid";
       panel.add(trim);
       return panel;
     }
@@ -328,13 +339,15 @@ export function createProps(THREE, materials) {
 
     const skull = new THREE.Group();
     skull.name = "person-pirate-skull";
-    skull.position.set(0, 0.1, -0.14);
+    skull.position.set(0, .126, -.266);
     const cranium = new THREE.Mesh(hatSkullGeo, bone);
     cranium.scale.set(1, 1.15, 0.55);
     const eyeL = scaledBox(0.012, 0.014, 0.01, ink);
     eyeL.position.set(-0.012, 0.004, -0.02);
     const eyeR = scaledBox(0.012, 0.014, 0.01, ink);
     eyeR.position.set(0.012, 0.004, -0.02);
+    cranium.name="person-pirate-medallion";
+    eyeL.name=eyeR.name="person-pirate-inlay";
     skull.add(cranium, eyeL, eyeR);
 
     const feather = new THREE.Mesh(new THREE.SphereGeometry(.5,16,22),featherMat);
@@ -436,11 +449,12 @@ export function createProps(THREE, materials) {
     const waistR = hipW * .60;
     const hemR = Math.max(hipW * 1.02, young ? .51 : .72);
     const thick = 0.018;
-    const rings = 16;
+    const rings = 36;
     const segs = 84;
-    const folds = 12;
+    const folds = 14;
     const stride = segs + 1;
     const ringCount = rings + 1;
+    const thread = [];
     const positions = [];
     const indices = [];
     for (let layer = 0; layer < 2; layer += 1) {
@@ -452,6 +466,9 @@ export function createProps(THREE, materials) {
         const y = height * (1 - t);
         for (let i = 0; i <= segs; i += 1) {
           const angle = (i / segs) * Math.PI * 2;
+          const light=.87+.12*Math.cos(angle*folds+.46*t)+.025*Math.sin(i*7+ring*3);
+          const piping=ring===rings-2 || ring===rings-4 || ring===2;
+          thread.push(...(piping?[1.54,1.42,1.19]:[light,light,light]));
           const pleat = 1 + 0.06 * Math.cos(angle * folds + .46*t) * (0.2 + 0.8 * t);
           const radius = Math.max(0.06, ring === 0 && layer === 1 ? waistR * .46 : base * pleat - inset);
           positions.push(Math.cos(angle) * radius, y + (ring === 0 && layer === 1 ? .018 : -.009*t*Math.cos(angle*6)), Math.sin(angle) * radius*(.78+.16*t));
@@ -482,7 +499,9 @@ export function createProps(THREE, materials) {
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
+    geometry.setAttribute("color",new THREE.Float32BufferAttribute(thread,3));
     const cloth = material.clone();
+    cloth.vertexColors=true;
     cloth.flatShading = false;
     cloth.side = THREE.DoubleSide;
     cloth.transparent = false;
