@@ -22,7 +22,7 @@
   },
   "dependencies": {
     "@rb/arcade": "github:Rick-Boardman/vr-arcade#v0.14.0",
-    "@rb/halo": "github:Rick-Boardman/vr-halo#v0.3.40",
+    "@rb/halo": "github:Rick-Boardman/vr-halo#v0.3.41",
     "three": "0.185.1",
     "troika-three-text": "0.52.4"
   }
