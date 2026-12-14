@@ -441,13 +441,13 @@ const boot = createSceneHudBootstrap({
     fov: 72,
     near: 0.08,
     far: 650,
-    vrPivotCompensation: false,
+    pitchMode:"clamp", vrPivotCompensation: false,
     vrResetOnEnter: false,
   },
   navigationOptions: {
     baseSpeed: 0,
     vrMoveSpeed: 0,
-    zoomEnabled: false,
+    rollSpeed:0, policy:{roll:false}, zoomEnabled: false,
     debugFacingCrosshair: false,
   },
   hudOptions: {
@@ -566,7 +566,7 @@ hudSystem.setHelpOverrideLines([
   "In the can",
   "A and D steer. W tucks. S brakes. Hold Shift for full input.",
   "The road splits. Steer to one side. The two roads meet again.",
-  "X toggles auto walk. Space hops out of the can.",
+  "Space hops out of the can. X toggles auto-walk on foot.",
   "Drag looks around. N starts a new hill.",
   "",
   "On foot",
@@ -1045,9 +1045,10 @@ function sampleInput(presenting) {
   const lookSteer = !finger && isCoarse() && !tiltInput() && !presenting
     ? inputFromLook(yawOffset, look.getPitch())
     : null;
+  if(!ride.eject) navigation.autoWalk=false;
   const keys = inputFromKeys({
     keys: navigation.keysDown,
-    autoWalk: navigation.autoWalk,
+    autoWalk: !!ride.eject && navigation.autoWalk,
     lookSteer,
   });
   if (ride.eject) {
