@@ -566,7 +566,7 @@ hudSystem.setHelpOverrideLines([
   "In the can",
   "A and D steer. W tucks. S brakes. Hold Shift for full input.",
   "The road splits. Steer to one side. The two roads meet again.",
-  "Space hops out of the can. X toggles auto-walk on foot.",
+  "Space hops out. X toggles auto-tuck or auto-walk.",
   "Drag looks around. N starts a new hill.",
   "",
   "On foot",
@@ -1019,7 +1019,12 @@ function fitHudToCamera() {
   root.scale.set(viewH * aspect, viewH, 1);
 }
 
+let wasOnFoot = false;
 function sampleInput(presenting) {
+  if (wasOnFoot !== !!ride.eject || held() || lobby.stylingOpen() || chatFocused() || typingInDom()) {
+    navigation.autoWalk = false;
+  }
+  wasOnFoot = !!ride.eject;
   // An open dresser holds the can. Throttle 0 only coasts, so a moving shell
   // brakes until the panel closes. On foot, 0 plants the feet.
   if (lobby.stylingOpen()) {
@@ -1045,10 +1050,9 @@ function sampleInput(presenting) {
   const lookSteer = !finger && isCoarse() && !tiltInput() && !presenting
     ? inputFromLook(yawOffset, look.getPitch())
     : null;
-  if(!ride.eject) navigation.autoWalk=false;
   const keys = inputFromKeys({
     keys: navigation.keysDown,
-    autoWalk: !!ride.eject && navigation.autoWalk,
+    autoWalk: navigation.autoWalk,
     lookSteer,
   });
   if (ride.eject) {
@@ -1080,7 +1084,7 @@ function sampleInput(presenting) {
   selected.strafe = footStrafe(selected.source, !!ride.eject, keys.strafe, selected.strafe);
   if (selected.source === "keys" && travelPace(navigation.keysDown) === 1) {
     const held = key => navigation.keysDown.has(key);
-    if (held("W") || (ride.eject && held("S"))) selected.throttle *= .7;
+    if (held("W") || navigation.autoWalk || (ride.eject && held("S"))) selected.throttle *= .7;
     if (held("A") || held("D")) {
       if (ride.eject) selected.strafe *= .7;
       else selected.steer *= .7;
@@ -1109,6 +1113,7 @@ function pressNew() {
 }
 
 function newHill(nextSeed) {
+  if (navigation) navigation.autoWalk = false;
   // Lean is relative to how the phone is held at the start of each hill.
   tilt.resetNeutral();
   const explicit = arguments.length > 0 && Number.isFinite(Number(nextSeed));

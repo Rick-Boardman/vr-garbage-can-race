@@ -62,8 +62,8 @@ Peer versions match Halo: `three` 0.185.1 and `troika-three-text` 0.52.4. The pa
 
 ## Shared library pins
 
-`package.json` pins `@rb/halo` at `v0.3.42` and `@rb/arcade` at `v0.14.0`. Arcade v0.14.0
-declares an optional `@rb/halo` peer of `>=0.3.18`. Halo v0.3.42 already meets that peer.
+`package.json` pins `@rb/halo` at `v0.3.43` and `@rb/arcade` at `v0.14.0`. Arcade v0.14.0
+declares an optional `@rb/halo` peer of `>=0.3.18`. Halo v0.3.43 already meets that peer.
 `three` stays `0.185.1` and `troika-three-text` stays `0.52.4`.
 Halo still carries the settings window, the path-camera HUD, device input and the
 edge-pair ribbon `buildRibbonSurfaceGeometry`. In 0.185 `BatchedMesh.addGeometry` returns a geometry id, so
@@ -163,7 +163,7 @@ baseline charge; it uses existing static, API and WebSocket traffic.
 | --- | --- |
 | Mouse drag, Q/E, R/F | Look, through Halo |
 | A / D | Steer left / right |
-| W | Tuck. Hold Shift with movement keys for full input. X toggles auto-walk on foot |
+| W | Tuck. Hold Shift with movement keys for full input. X toggles auto-tuck while riding or auto-walk on foot |
 | S | Brake |
 | V, or 1 / 2 / 3 | First person, just behind, way back |
 | N, or the NEW slot | New hill. The session best remains |
