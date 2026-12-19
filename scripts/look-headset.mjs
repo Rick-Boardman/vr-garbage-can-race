@@ -51,6 +51,11 @@ try {
     args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
   });
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  // Headless Chromium can inherit touch points from a touchscreen host.
+  // Model a desktop with XR controllers, so phone tilt stays inactive.
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, "maxTouchPoints", { value: 0 });
+  });
   await installEmulatedHeadset(context, { from: root });
   const page = await context.newPage();
   const errors = [];

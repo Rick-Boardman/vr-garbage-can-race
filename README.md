@@ -62,7 +62,7 @@ Peer versions match Halo: `three` 0.185.1 and `troika-three-text` 0.52.4. The pa
 
 ## Shared library pins
 
-`package.json` pins `@rb/halo` at `v0.3.47` and `@rb/arcade` at `v0.16.0`. Arcade v0.16.0
+`package.json` pins `@rb/halo` at `v0.3.47` and `@rb/arcade` at `v0.17.0`. Arcade v0.17.0
 declares an optional `@rb/halo` peer of `>=0.3.18`. Halo v0.3.47 already meets that peer.
 `three` stays `0.185.1` and `troika-three-text` stays `0.52.4`.
 Halo still carries the settings window, the path-camera HUD, device input and the
