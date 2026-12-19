@@ -44,8 +44,16 @@ try {
   });
   await page.goto(`http://127.0.0.1:${port}/?seed=7&view=close&solo=1`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => globalThis.__garbageCanRace?.ready === true, null, { timeout: 15000 });
-  const before = await page.evaluate(() => globalThis.__garbageCanRace.getState());
-  await page.waitForTimeout(1500);
+  // Use the same fixed simulation clock as the headset probe. Software
+  // rendering can take longer than wall time to run 1.5 seconds of physics.
+  const { before, start } = await page.evaluate(() => {
+    const game = globalThis.__garbageCanRace;
+    game.fixedDt = 1 / 60;
+    return { before: game.getState(), start: game.stepCount };
+  });
+  const waitSteps = mark => page.waitForFunction(
+    target => globalThis.__garbageCanRace.stepCount >= target, mark, { timeout: 45000 });
+  await waitSteps(start + 90);
   const after = await page.evaluate(() => globalThis.__garbageCanRace.getState());
   if (!(after.s > before.s + 5)) throw new Error(`expected downhill travel, s ${before.s} -> ${after.s}`);
   if (!(after.y < before.y - 0.2)) throw new Error(`expected a drop, y ${before.y} -> ${after.y}`);
@@ -63,11 +71,12 @@ try {
   await page.screenshot({ path: path.join(shots, "first.png") });
   // Camera captures let traffic advance. Reset before measuring steering so
   // a passing car cannot have already pushed the can into a different lane.
-  await page.evaluate(() => {
+  const steerStart = await page.evaluate(() => {
     globalThis.__garbageCanRace.newHill(7);
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "a", code: "KeyA", bubbles: true }));
+    return globalThis.__garbageCanRace.stepCount;
   });
-  await page.waitForTimeout(700);
+  await waitSteps(steerStart + 42);
   const steered = await page.evaluate(() => globalThis.__garbageCanRace.getState().offset);
   await page.evaluate(() => {
     window.dispatchEvent(new KeyboardEvent("keyup", { key: "a", code: "KeyA", bubbles: true }));
