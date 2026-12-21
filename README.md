@@ -110,14 +110,21 @@ Open http://127.0.0.1:8090. The server binds `127.0.0.1`. `PORT` chooses another
 
 `?seed=4` repeats a hill. `?view=first`, `?view=close`, or `?view=far` picks the camera. The default view is just behind the can.
 
-### Usage pilot
+### Usage
 
-The standalone game on NetCiv Dev sends anonymous app-open and active-time updates to
-Magna Usage. An open is separate from play. Lobby, arrival, countdown, hidden tabs and
-hidden or unfocused immersive XR sessions do not count as play. The timer starts with
-Ride alone (including a direct solo launch) or the multiplayer release and pauses on
-return to the lobby. A visit playing both solo and multiplayer is marked mixed.
-The reporter is off on production and on localhost.
+The top-level standalone game on NetCiv sends anonymous app-open and active-time
+updates to Magna Usage on the same origin. An open is separate from play. Lobby,
+arrival, countdown, hidden tabs and hidden or unfocused immersive XR sessions do
+not count as play. The timer starts with Ride alone (including a direct solo
+launch) or the multiplayer release and pauses on return to the lobby. A visit
+playing both solo and multiplayer is marked mixed. Embedded games, localhost and
+other hosts do not report. Do not publish this version to an environment until
+that environment's Magna Usage collector has been verified. After publication,
+`node scripts/verify-usage.mjs https://dev.netciv.com` checks the live game and
+collector using one anonymous browser session. It requires the optional
+Playwright installation used by `npm run look`. For an authorized production
+check, pass the production origin and `--prod`. The fixture ID stays under the
+local ignored `.scratchpad/` directory for scoped cleanup if needed.
 
 ### Multiplayer
 
