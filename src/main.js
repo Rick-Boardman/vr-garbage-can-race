@@ -72,14 +72,20 @@ import {
   vrJumpDown,
 } from "./input.js";
 
-// Only the standalone NetCiv Dev pilot opts in. Opening this module directly
-// or through the catalog records the same app; the referrer is not exported.
+function raceUsageEnabled(origin, topLevel) {
+  return topLevel && [
+    "https://dev.netciv.com", "https://netciv.com", "https://www.netciv.com",
+  ].includes(origin);
+}
+
+// Only top-level NetCiv launches opt in. Direct and catalog launches identify
+// the same app without exporting the referrer.
 const usage = createUsageSession({
   app: "garbage-can-race",
-  send: location.origin === "https://dev.netciv.com" ? async (record) => {
+  send: raceUsageEnabled(location.origin, window.top === window) ? async (record) => {
     const response = await fetch("/api/usage/events", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      credentials: "omit", referrerPolicy: "no-referrer", keepalive: true,
+      credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", keepalive: true,
       body: JSON.stringify(record),
     });
     if (!response.ok) throw new Error("Usage event was not accepted.");

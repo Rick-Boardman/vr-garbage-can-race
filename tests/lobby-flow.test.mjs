@@ -13,7 +13,7 @@ test("the vendored lobby is the exact immutable Magna release", () => {
 });
 
 const source = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
-const handlers = ["enterGame", "entryHooks", "reportArrival", "applyTable", "paintCountdown", "setRaceGate", "releaseLine"].map(name => {
+const handlers = ["raceUsageEnabled", "enterGame", "entryHooks", "reportArrival", "applyTable", "paintCountdown", "setRaceGate", "releaseLine"].map(name => {
   const start = source.search(new RegExp(`^(?:async )?function ${name}\\(`, "m"));
   assert.ok(start >= 0, name);
   return source.slice(start, source.indexOf("\n}", start) + 2);
@@ -77,6 +77,19 @@ function player({ headset = false, actor = "host", arrive } = {}) {
   vm.runInContext(handlers, context);
   return { context, client, table, handoff, lobby, counts, usageEvents, get callbacks() { return callbacks; } };
 }
+
+test("usage opts in only on exact top-level NetCiv HTTPS origins", () => {
+  const { context } = player();
+  const { raceUsageEnabled } = context;
+  for (const allowed of ["https://dev.netciv.com", "https://netciv.com", "https://www.netciv.com"]) {
+    assert.equal(raceUsageEnabled(allowed, true), true);
+    assert.equal(raceUsageEnabled(allowed, false), false);
+  }
+  for (const blocked of ["https://netciv.com.evil.test", "https://www.netciv.com:8443", "http://netciv.com",
+    "http://127.0.0.1:8090", "https://dev.magnacms.com", "https://other.netciv.com"]) {
+    assert.equal(raceUsageEnabled(blocked, true), false);
+  }
+});
 
 test("lobby, waiting and countdown do not start play; a mixed visit remains mixed", () => {
   const { context, usageEvents } = player();
