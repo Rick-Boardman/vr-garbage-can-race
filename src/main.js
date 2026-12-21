@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { createSceneHudBootstrap, renderHudFrame, startAnimationLoop } from "@rb/halo";
 import { createHudChatPanel } from "@rb/halo/src/ui/chat-panel.js";
 import { createGameEntry } from "@rb/arcade/entry";
+import { createUsageSession } from "@rb/halo/usage-session";
 
 import { createSound } from "./audio.js";
 import { createGraphicsPanel, nextSettingsPlacement } from "./graphics-panel.js";
@@ -70,6 +71,20 @@ import {
   TILT_MESSAGES,
   vrJumpDown,
 } from "./input.js";
+
+// Only the standalone NetCiv Dev pilot opts in. Opening this module directly
+// or through the catalog records the same app; the referrer is not exported.
+const usage = createUsageSession({
+  app: "garbage-can-race",
+  send: location.origin === "https://dev.netciv.com" ? async (record) => {
+    const response = await fetch("/api/usage/events", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      credentials: "omit", referrerPolicy: "no-referrer", keepalive: true,
+      body: JSON.stringify(record),
+    });
+    if (!response.ok) throw new Error("Usage event was not accepted.");
+  } : undefined,
+});
 
 try {
   await loadCast();
@@ -523,7 +538,11 @@ const boot = createSceneHudBootstrap({
 ({ renderer, look, navigation, controllers } = boot);
 // Halo's onEnterVR hook precedes setSession. Three's sessionstart confirms the
 // renderer has actually attached the headset, so a failed session cannot arrive.
-renderer.xr.addEventListener("sessionstart", () => { void reportArrival(); });
+renderer.xr.addEventListener("sessionstart", () => {
+  usage.setXrSession(renderer.xr.getSession());
+  void reportArrival();
+});
+renderer.xr.addEventListener("sessionend", () => usage.setXrSession(null));
 const quality = boot.quality;
 sound.attach(renderer);
 api.audio = () => sound.status();
@@ -1096,6 +1115,19 @@ function sampleInput(presenting) {
   return selected;
 }
 
+let playMode;
+function setRaceGate(next) {
+  if (gate === next) return;
+  gate = next;
+  if (next === "solo" || next === "racing") {
+    // One visit may include both modes. Never relabel prior elapsed seconds as
+    // the latest mode; mark this visit mixed once it has used both.
+    const mode = next === "solo" ? "solo" : "multiplayer";
+    playMode = !playMode || playMode === mode ? mode : "mixed";
+    usage.start(playMode);
+  } else usage.pause();
+}
+
 function held() {
   return gate === "lobby" || gate === "waiting" || gate === "countdown";
 }
@@ -1105,7 +1137,7 @@ function pressNew() {
   if (partyMode) leaveParty("Left the room.", { tellHost: true });
   if (onHill) {
     newHill();
-    gate = "solo";
+    setRaceGate("solo");
     showHill("back");
     return;
   }
@@ -1275,7 +1307,7 @@ function leaveParty(message, { tellHost = false } = {}) {
   leavingParty = true;
   gameEntry++;
   partyMode = "";
-  gate = "lobby";
+  setRaceGate("lobby");
   heldStartsAt = "";
   heldCode = "";
   sawSnapshot = false;
@@ -1328,7 +1360,7 @@ function hillChrome() { return gate === "solo" ? "back" : "leave"; }
 
 function rideAlone() {
   if (partyMode) leaveParty("", { tellHost: true });
-  gate = "solo";
+  setRaceGate("solo");
   wearLook();
   if (!ride.eject) ride.speed = createRideState(START_S).speed;
   lobby.setCountdown("");
@@ -1338,7 +1370,7 @@ function rideAlone() {
 function backToLobby() {
   mountLobby();
   if (partyMode) leaveParty("", { tellHost: true });
-  gate = "lobby";
+  setRaceGate("lobby");
   holdAtLine(ride, START_S);
   hillNote = "";
   lobby.setCountdown("");
@@ -1367,7 +1399,7 @@ function paintCountdown() {
 
 function releaseLine() {
   if (gate !== "countdown") return;
-  gate = "racing";
+  setRaceGate("racing");
   hillNote = "";
   lobby.setCountdown("");
   lobby.setHillChrome("leave");
@@ -1489,9 +1521,9 @@ function applyTable(next) {
   // startsAt is authoritative. Loading has no countdown and cannot release.
   if (next.startsAt) {
     heldStartsAt = next.startsAt;
-    if (gate !== "racing") gate = "countdown";
+    if (gate !== "racing") setRaceGate("countdown");
   } else {
-    gate = "waiting";
+    setRaceGate("waiting");
     holdAtLine(ride, START_S);
   }
   showHill(hillChrome(), waitingNote());

@@ -110,6 +110,15 @@ Open http://127.0.0.1:8090. The server binds `127.0.0.1`. `PORT` chooses another
 
 `?seed=4` repeats a hill. `?view=first`, `?view=close`, or `?view=far` picks the camera. The default view is just behind the can.
 
+### Usage pilot
+
+The standalone game on NetCiv Dev sends anonymous app-open and active-time updates to
+Magna Usage. An open is separate from play. Lobby, arrival, countdown, hidden tabs and
+hidden or unfocused immersive XR sessions do not count as play. The timer starts with
+Ride alone (including a direct solo launch) or the multiplayer release and pauses on
+return to the lobby. A visit playing both solo and multiplayer is marked mixed.
+The reporter is off on production and on localhost.
+
 ### Multiplayer
 
 The front room is Magna's Play lobby, pinned to release `61275e8c5542` as
