@@ -7,27 +7,11 @@
 
 import { createAudio, createWebAudioAdapter } from "@rb/arcade/audio";
 
-const CLIPS = {
-  soundtrack: "audio/soundtrack.ogg",
-  roll: "audio/roll.ogg",
-  wind: "audio/wind.ogg",
-  traffic: "audio/traffic.ogg",
-  chatter: "audio/chatter.ogg",
-  siren: "audio/siren.ogg",
-  horn: "audio/horn.ogg",
-  brakes: "audio/brakes.ogg",
-  bump: "audio/bump.ogg",
-  crash: "audio/crash.ogg",
-  gasp: "audio/gasp.ogg",
-  scream: "audio/scream.ogg",
-  bail: "audio/bail.ogg",
-  mount: "audio/mount.ogg",
-  skid: "audio/skid.ogg",
-  thud: "audio/thud.ogg",
-  whoosh: "audio/whoosh.ogg",
-  bark: "audio/bark.ogg",
-  moo: "audio/moo.ogg",
-};
+// One MP3 per clip so phones without an Ogg decoder get the same mix.
+const CLIPS = Object.fromEntries([
+  "soundtrack", "roll", "wind", "traffic", "chatter", "siren", "horn", "brakes",
+  "bump", "crash", "gasp", "scream", "bail", "mount", "skid", "thud", "whoosh", "bark", "moo",
+].map(name => [name, `audio/mp3/${name}.mp3`]));
 
 const LOOPS = ["soundtrack", "roll", "wind", "traffic", "chatter", "siren"];
 
@@ -406,6 +390,7 @@ export function createSound() {
 
   // Called straight from the gesture, before anything awaits.
   function unlock() {
+    if (ctx.state === "running") return;
     status.gestures += 1;
     audio.unlock().then(() => {
       status.resumeError = "";
@@ -428,7 +413,8 @@ export function createSound() {
         const decoded = await ctx.decodeAudioData(await response.arrayBuffer());
         buffers[name] = decoded;
         status.loaded += 1;
-      } catch {
+      } catch (error) {
+        failed(`load ${name}`, error);
         status.missing.push(name);
       }
     })).then(() => {
@@ -455,8 +441,11 @@ export function createSound() {
     });
   }
 
-  window.addEventListener("pointerdown", unlock);
-  window.addEventListener("keydown", unlock);
+  // Touch activation can arrive only on release. Capture it before the HUD
+  // consumes the tap, including after the OS interrupts an active ride.
+  for (const type of ["pointerdown", "pointerup", "touchend", "keydown"]) {
+    window.addEventListener(type, unlock, { capture: true, passive: true });
+  }
   ensureLoaded();
 
   return {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createAudio } from "@rb/arcade/audio";
-import { createRideAudioAdapter, planCues } from "../src/audio.js";
+import { createRideAudioAdapter, createSound, planCues } from "../src/audio.js";
 
 function ride(extra = {}) {
   return {
@@ -195,6 +195,29 @@ function fakeContext() {
     },
   };
 }
+
+test("a captured touch release unlocks the MP3 mix again after interruption", async t => {
+  const context = fakeContext();
+  context.state = "suspended";
+  context.resume = async () => { context.state = "running"; };
+  context.decodeAudioData = async () => ({ duration: 1 });
+  const listeners = {};
+  globalThis.window = { addEventListener(type, fn, options) {
+    if (options.capture) listeners[type] = fn;
+  }};
+  globalThis.AudioContext = class { constructor() { return context; } };
+  t.after(() => { delete globalThis.window; delete globalThis.AudioContext; });
+  const requests = t.mock.method(globalThis, "fetch", async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(1) }));
+  const sound = createSound();
+  for (const event of ["touchend", "pointerup"]) {
+    listeners[event]();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(sound.status().unlocked, true);
+    context.state = "interrupted";
+  }
+  assert.equal(sound.status().loaded, 19);
+  assert.ok(requests.mock.calls.every(call => call.arguments[0].endsWith(".mp3")));
+});
 
 test("a loop bed plays through Arcade's lifecycle and stops cleanly", async (t) => {
   const context = fakeContext();
