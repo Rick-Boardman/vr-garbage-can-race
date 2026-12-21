@@ -13,7 +13,7 @@ test("the vendored lobby is the exact immutable Magna release", () => {
 });
 
 const source = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
-const handlers = ["enterGame", "entryHooks", "reportArrival", "applyTable", "paintCountdown"].map(name => {
+const handlers = ["enterGame", "entryHooks", "reportArrival", "applyTable", "paintCountdown", "setRaceGate", "releaseLine"].map(name => {
   const start = source.search(new RegExp(`^(?:async )?function ${name}\\(`, "m"));
   assert.ok(start >= 0, name);
   return source.slice(start, source.indexOf("\n}", start) + 2);
@@ -25,6 +25,7 @@ function player({ headset = false, actor = "host", arrive } = {}) {
   const seat = table.slots.find(row => row.actor === actor);
   let callbacks = null;
   const counts = { arrives: 0, watches: 0, unwatched: 0 };
+  const usageEvents = [];
   const handoff = {
     identity: { actor }, table, seat,
     async arrive() {
@@ -40,12 +41,14 @@ function player({ headset = false, actor = "host", arrive } = {}) {
       say: async body => ({ id: "sent", body, createdAt: "3" }),
     },
   };
-  const lobby = { hidden: false, countdown: "", setName() {}, setCountdown(value) { this.countdown = value; } };
+  const lobby = { hidden: false, countdown: "", setName() {}, setHillChrome() {}, setCountdown(value) { this.countdown = value; } };
   const client = { code: "", actor: "", room: null, connects: 0,
     async connect(next) { this.connects++; this.code = table.code; this.actor = actor; this.room = next.table; },
   };
   const context = vm.createContext({
     partyClient: client, magnaLobby: { client: {} }, lobby, gate: "lobby", partyMode: "", tableEntry: null,
+    playMode: undefined, usage: { start(mode) { usageEvents.push(mode); }, pause() { usageEvents.push("pause"); } },
+    createRideState: () => ({ speed: 2 }),
     arrivalReady: false, arrivalRequested: false, gameEntry: 0, heldCode: "", heldStartsAt: "", hills: 0,
     left: "", toldHost: false, opened: null,
     sawSnapshot: false, latestSnapshot: null, mySlot: 0, hillNote: "", ride: {}, START_S: 36,
@@ -62,19 +65,33 @@ function player({ headset = false, actor = "host", arrive } = {}) {
     // As the real leaveParty does: bump the entry generation, then dispose the entry.
     leaveParty(message, { tellHost = false } = {}) {
       context.gameEntry++;
-      context.left = message; context.toldHost = tellHost; context.partyMode = ""; context.gate = "lobby";
+      context.left = message; context.toldHost = tellHost; context.partyMode = ""; context.setRaceGate("lobby");
       context.arrivalReady = false; context.arrivalRequested = false;
       const ended = context.tableEntry;
       context.tableEntry = null;
       ended?.dispose();
     },
-    releaseLine() { if (context.gate === "countdown") context.gate = "racing"; },
     countdownLeft: (at, now) => Math.max(0, (Date.parse(at) - now) / 1000),
     Date, console: { error() {} },
   });
   vm.runInContext(handlers, context);
-  return { context, client, table, handoff, lobby, counts, get callbacks() { return callbacks; } };
+  return { context, client, table, handoff, lobby, counts, usageEvents, get callbacks() { return callbacks; } };
 }
+
+test("lobby, waiting and countdown do not start play; a mixed visit remains mixed", () => {
+  const { context, usageEvents } = player();
+  context.setRaceGate("waiting");
+  context.setRaceGate("countdown");
+  assert.deepEqual(usageEvents, ["pause", "pause"]);
+  context.releaseLine();
+  context.releaseLine();
+  context.setRaceGate("lobby");
+  context.setRaceGate("solo");
+  context.setRaceGate("lobby");
+  context.setRaceGate("countdown");
+  context.releaseLine();
+  assert.deepEqual(usageEvents, ["pause", "pause", "multiplayer", "pause", "mixed", "pause", "pause", "mixed"]);
+});
 
 test("the READY retry slot is gone and arrival goes only through @rb/arcade/entry", () => {
   assert.doesNotMatch(source, /READY|Retry reporting arrival|HOTBAR\.start/);
