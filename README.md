@@ -112,7 +112,7 @@ Open http://127.0.0.1:8090. The server binds `127.0.0.1`. `PORT` chooses another
 
 ### Usage
 
-The top-level standalone game on NetCiv sends anonymous app-open and active-time
+The top-level standalone game on Games in Bloom sends anonymous app-open and active-time
 updates to Magna Usage on the same origin. An open is separate from play. Lobby,
 arrival, countdown, hidden tabs and hidden or unfocused immersive XR sessions do
 not count as play. The timer starts with Ride alone (including a direct solo
@@ -148,7 +148,7 @@ A missing instance policy refuses entry.
 `POST /api/play/admin/games` on each target site before publishing this version.
 It allows guests, caps tables at six, requires two to start, preserves an
 authoritative host, and gives loading players 120 seconds to arrive. Magna owns
-enforcement and expiration. On netciv.com the client sends the `netciv` site;
+enforcement and expiration. On gamesinbloom.com the client sends the `gamesinbloom` site;
 loopback uses the default Play site. No game code names a transport topic.
 
 `npm start` proxies `/api/play/*` to the separate Magna local API on port 4339

@@ -74,11 +74,11 @@ import {
 
 function raceUsageEnabled(origin, topLevel) {
   return topLevel && [
-    "https://dev.netciv.com", "https://netciv.com", "https://www.netciv.com",
+    "https://dev.netciv.com", "https://gamesinbloom.com", "https://www.gamesinbloom.com",
   ].includes(origin);
 }
 
-// Only top-level NetCiv launches opt in. Direct and catalog launches identify
+// Only top-level Games in Bloom launches opt in. Direct and catalog launches identify
 // the same app without exporting the referrer.
 const usage = createUsageSession({
   app: "garbage-can-race",

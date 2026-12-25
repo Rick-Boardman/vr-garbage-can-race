@@ -4,9 +4,9 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const [origin, permission, ...extra] = process.argv.slice(2);
-const production = ["https://netciv.com", "https://www.netciv.com"].includes(origin);
+const production = ["https://gamesinbloom.com", "https://www.gamesinbloom.com"].includes(origin);
 assert.ok(!extra.length && (origin === "https://dev.netciv.com" && !permission || production && permission === "--prod"),
-  "Use one exact NetCiv HTTPS origin; add --prod only for an authorized production smoke.");
+  "Use one exact Games in Bloom HTTPS origin; add --prod only for an authorized production smoke.");
 const playwrightModule = process.env.PLAYWRIGHT_MODULE
   ? pathToFileURL(resolve(process.env.PLAYWRIGHT_MODULE)).href
   : "playwright";
@@ -44,7 +44,7 @@ try {
   const loaded = await page.goto(origin + "/garbage-can-race/?seed=7&solo=1", { waitUntil: "domcontentloaded" });
   assert.equal(loaded?.status(), 200, "the hosted game must return 200");
   const actualOrigin = new URL(page.url()).origin;
-  assert.ok(actualOrigin === origin || production && actualOrigin === "https://www.netciv.com",
+  assert.ok(actualOrigin === origin || production && actualOrigin === "https://www.gamesinbloom.com",
     "only the expected bare-to-www origin redirect is permitted");
   await page.waitForFunction(() => globalThis.__garbageCanRace?.ready && globalThis.__garbageCanRace.getState().gate === "solo",
     null, { timeout: 45_000 });
