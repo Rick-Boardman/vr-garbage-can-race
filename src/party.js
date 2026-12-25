@@ -33,7 +33,7 @@ export function playBase(search = "") {
   return String(raw).replace(/\/$/, "");
 }
 
-// API Gateway never sees the visitor's Host, so a page on NetCiv has to name
+// API Gateway never sees the visitor's Host, so a page on Games in Bloom has to name
 // the tenant. A local page leaves this blank and stays on the local play site.
 export function playSite(hostname = "") {
   const host = String(hostname || "")
@@ -41,7 +41,7 @@ export function playSite(hostname = "") {
     .toLowerCase()
     .replace(/:\d+$/, "")
     .replace(/\.$/, "");
-  if (host === "netciv.com" || host === "www.netciv.com") return "netciv";
+  if (host === "gamesinbloom.com" || host === "www.gamesinbloom.com") return "gamesinbloom";
   return "";
 }
 

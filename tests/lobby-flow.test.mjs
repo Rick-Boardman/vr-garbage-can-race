@@ -78,14 +78,14 @@ function player({ headset = false, actor = "host", arrive } = {}) {
   return { context, client, table, handoff, lobby, counts, usageEvents, get callbacks() { return callbacks; } };
 }
 
-test("usage opts in only on exact top-level NetCiv HTTPS origins", () => {
+test("usage opts in only on exact top-level Games in Bloom HTTPS origins", () => {
   const { context } = player();
   const { raceUsageEnabled } = context;
-  for (const allowed of ["https://dev.netciv.com", "https://netciv.com", "https://www.netciv.com"]) {
+  for (const allowed of ["https://dev.netciv.com", "https://gamesinbloom.com", "https://www.gamesinbloom.com"]) {
     assert.equal(raceUsageEnabled(allowed, true), true);
     assert.equal(raceUsageEnabled(allowed, false), false);
   }
-  for (const blocked of ["https://netciv.com.evil.test", "https://www.netciv.com:8443", "http://netciv.com",
+  for (const blocked of ["https://gamesinbloom.com.evil.test", "https://www.gamesinbloom.com:8443", "http://gamesinbloom.com",
     "http://127.0.0.1:8090", "https://dev.magnacms.com", "https://other.netciv.com"]) {
     assert.equal(raceUsageEnabled(blocked, true), false);
   }

@@ -1,6 +1,6 @@
 # Garbage Can Race — give the hill a finish line
 
-Design proposal · 11 December 2026 · [Play the current build](https://www.netciv.com/garbage-can-race/)
+Design proposal · 11 December 2026 · [Play the current build](https://www.gamesinbloom.com/garbage-can-race/)
 
 The best moment is the split-second choice to risk a shortcut in a rolling trash can. Give riders a finish line, a story about how they got there and a quick way to challenge the same hill again.
 

@@ -796,10 +796,10 @@ test("a name has to be filled in and free in this session", () => {
   assert.equal(nameBlock("Bea", people, "guest:me"), "");
 });
 
-test("a netciv page names the netciv play site", () => {
-  assert.equal(playSite("www.netciv.com"), "netciv");
-  assert.equal(playSite("netciv.com"), "netciv");
-  assert.equal(playSite("WWW.NETCIV.COM:443"), "netciv");
+test("a Games in Bloom page names its play site", () => {
+  assert.equal(playSite("www.gamesinbloom.com"), "gamesinbloom");
+  assert.equal(playSite("gamesinbloom.com"), "gamesinbloom");
+  assert.equal(playSite("WWW.GAMESINBLOOM.COM:443"), "gamesinbloom");
   assert.equal(playSite("127.0.0.1"), "");
   assert.equal(playSite("localhost"), "");
 });
