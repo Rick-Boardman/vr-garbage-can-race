@@ -1,5 +1,10 @@
 # Garbage Can Race
 
+Drag to glance around while riding. Release to hold that angle for
+three quarters of a second, then ease back along the course. Drag again
+to interrupt. W tucks, S brakes and A/D lean. On-foot recovery, tumbles
+and tracked headset views keep their own rules.
+
 Metal cans have a galvanized finish with a stripe in the selected color. Rubber keeps a solid body color. The sun casts nearby shadows on desktop. Touch-first devices and headset sessions use contact shadows to keep frame costs down.
 
 The rider, townspeople and animals in `assets/life` are original Meshy generations optimized for this game. The race binds people to its pose and tumble controls and uses Arcade’s connected leg weights for animals. Blender generates the vehicle bodies from `scripts/build_props.py`. The game fits the glass, wheels, trim and lights before batching traffic. Roadside trees use Arcade’s seeded branch and foliage meshes.
@@ -62,8 +67,8 @@ Peer versions match Halo: `three` 0.185.1 and `troika-three-text` 0.52.4. The pa
 
 ## Shared library pins
 
-`package.json` pins `@rb/halo` at `v0.3.47` and `@rb/arcade` at `v0.18.0`. Arcade v0.18.0
-declares an optional `@rb/halo` peer of `>=0.3.18`. Halo v0.3.47 already meets that peer.
+`package.json` pins `@rb/halo` at `v0.8.3` and `@rb/arcade` at `v0.18.0`. Arcade v0.18.0
+declares an optional `@rb/halo` peer of `>=0.3.18`. Halo v0.8.3 already meets that peer.
 `three` stays `0.185.1` and `troika-three-text` stays `0.52.4`.
 Halo still carries the settings window, the path-camera HUD, device input and the
 edge-pair ribbon `buildRibbonSurfaceGeometry`. In 0.185 `BatchedMesh.addGeometry` returns a geometry id, so

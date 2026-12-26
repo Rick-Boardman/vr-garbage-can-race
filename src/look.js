@@ -1,5 +1,4 @@
-// While the mouse is up, the rig looks along the character's heading.
-// A drag keeps the orbit the pointer already built.
+import { turnToward } from "@rb/halo/src/navigation/surface-navigation.js";
 
 import { wrapAngle } from "./course.js";
 
@@ -12,9 +11,9 @@ export function undoTouchYaw(previousYaw, haloYaw) {
   return wrapAngle((previousYaw || 0) - delta);
 }
 
-export function releasedLook({ dragging, heading, yaw, pitch, roll }) {
+export function releasedLook({ dragging, heading, yaw, pitch, roll, blend }) {
   if (dragging) return { yaw, pitch, roll, released: false };
-  return { yaw: heading, pitch: 0, roll: 0, released: true };
+  return { yaw: turnToward(yaw,heading,blend), pitch:pitch*(1-blend), roll:roll*(1-blend), released:true };
 }
 
 // The chase rig stays upright so the camera does not drop through the road.

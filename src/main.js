@@ -43,6 +43,7 @@ import { createExtremeScraps, readExtreme } from "./extreme.js";
 import { applyFrame } from "./frame.js";
 import { acceptedLook, cleanName, lookKey } from "./looks.js";
 import { releasedLook, tumbleLook, undoTouchYaw } from "./look.js";
+import { createChaseReturn } from "@rb/halo/src/navigation/surface-navigation.js";
 import { createMaterials } from "./materials.js";
 import { createProps } from "./props.js";
 import { createRider } from "./rider.js";
@@ -181,6 +182,7 @@ let vrDesktop = null;
 const stickLocks = new WeakMap();
 let head = null;
 let lastHeading = null;
+const chaseReturn=createChaseReturn();
 let yawAtFrameEnd = null;
 let dragIsTouch = false;
 let pending = { steer: 0, throttle: 0, jump: false, source: "keys" };
@@ -845,7 +847,7 @@ function correctTouchDragYaw() {
   if (Math.abs(wrapAngle(corrected - look.getYaw())) > 1e-6) look.setYaw(corrected);
 }
 
-function placeWorld(presenting) {
+function placeWorld(presenting,dt=0) {
   if (startLine) {
     const line = sampleCourse(course, START_S + 1.3);
     startLine.visible = gate !== "lobby";
@@ -896,8 +898,9 @@ function placeWorld(presenting) {
   } else {
     const next = releasedLook({
       dragging,
+      blend:chaseReturn(dt,dragging || ["Q","E","R","F"].some(key=>navigation?.keysDown.has(key)),ride.speed),
       heading,
-      yaw: look.getYaw(),
+      yaw: look.getYaw()+wrapAngle(heading-lastHeading),
       pitch: look.getPitch(),
       roll: look.getRoll(),
     });
@@ -1072,7 +1075,7 @@ function sampleInput(presenting) {
     touch: dragIsTouch,
     pitch: look.getPitch(),
   });
-  const lookSteer = !finger && isCoarse() && !tiltInput() && !presenting
+  const lookSteer = dragging && !finger && isCoarse() && !tiltInput() && !presenting
     ? inputFromLook(yawOffset, look.getPitch())
     : null;
   const keys = inputFromKeys({
@@ -1954,7 +1957,7 @@ function tickBody(dt) {
     persistedBest = ride.best;
     writeBest(persistedBest);
   }
-  placeWorld(presenting);
+  placeWorld(presenting,step);
   if (partyMode && remotes) {
     const now = guestPoseAt || performance.now();
     if (!guestPoseAt) publishRemotePoses(now);
