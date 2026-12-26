@@ -955,7 +955,10 @@ test("releasing the mouse returns the view to the rider heading", () => {
   assert.equal(held.released, false);
   assert.equal(held.yaw, 0.2);
   assert.equal(held.pitch, 0.4);
-  const back = releasedLook({ dragging: false, heading: 1, yaw: 0.2, pitch: 0.4, roll: 0.1 });
+  const partial = releasedLook({ dragging:false, heading:1, yaw:.2, pitch:.4, roll:.1, blend:.5 });
+  assert.ok(Math.abs(partial.yaw-.6)<1e-8);
+  assert.equal(partial.pitch,.2);
+  const back = releasedLook({ dragging: false, heading: 1, yaw: 0.2, pitch: 0.4, roll: 0.1, blend:1 });
   assert.equal(back.released, true);
   assert.equal(back.yaw, 1);
   assert.equal(back.pitch, 0);
