@@ -124,6 +124,9 @@ function horizontalForward(sample) {
 function overlap(canX, canZ, hazard, radius = CAN_RADIUS) {
   const dx = canX - hazard.x;
   const dz = canZ - hazard.z;
+  // Most of the street is nowhere near.
+  const far = radius + (hazard.halfL == null ? hazard.radius : hazard.halfL + hazard.halfW) + 0.01;
+  if (Math.abs(dx) > far || Math.abs(dz) > far) return null;
   if (hazard.halfL == null) {
     const dist = Math.hypot(dx, dz);
     const min = radius + hazard.radius;
