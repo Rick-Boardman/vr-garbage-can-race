@@ -7,8 +7,7 @@ import { FOOT_RADIUS } from "./constants.js";
 
 export const GAME = "garbage-can-race";
 
-// Slot 0 is how everyone else sees the host. The local can stays the
-// default green; createRider only uses these when a look is passed.
+// How everyone else sees each slot. The local can stays the default green; createRider only uses these when a look is passed.
 export const SLOT_LOOKS = [
   { shirtRand: 0.02, can: 0xc23b3b },
   { shirtRand: 0.3, can: 0x2f6fbf },
@@ -53,15 +52,6 @@ export function wantsSolo(search = "") {
   if (!params.has("solo")) return false;
   const value = String(params.get("solo") || "").trim().toLowerCase();
   return value === "" || value === "1" || value === "true" || value === "yes";
-}
-
-export function canHostDevice({ userAgent = "", screenMin = 1000, touchPoints = 0, headset = false } = {}) {
-  const ua = String(userAgent || "");
-  if (headset || /OculusBrowser|\bQuest\b/i.test(ua)) return true;
-  if (/iPhone|iPod/i.test(ua)) return false;
-  if (/Android/i.test(ua) && /Mobile/i.test(ua)) return false;
-  if (Number(screenMin) < 700 && Number(touchPoints) > 1) return false;
-  return true;
 }
 
 export function round2(value) {
@@ -118,7 +108,7 @@ export function easePose(local, remote, step) {
   };
 }
 
-// The guest owns the facing they are looking. The host uses it for the
+// The rider owns the facing they are looking. The server uses it for the
 // step instead of a face that was never turned.
 export function applyGuestFace(state, command) {
   if (!state?.eject) return;
@@ -226,7 +216,7 @@ function frozenContact(owner, s, offset, radius, speed, latVel) {
   };
 }
 
-// Keep a guest can on the host's pose without sliding through another rider.
+// Keep this can on the server's pose without sliding through another rider.
 // The course pair (s, offset) is the same frame separatePack uses. A guest
 // who predicted past a nearby rider, while the host still has them behind,
 // snaps back even when the straight segment misses that rider.
@@ -384,6 +374,11 @@ export function countdownLeft(startsAt, nowMs) {
   return Math.max(0, (at - Number(nowMs)) / 1000);
 }
 
+// Where a slot waits on the start line, across the street.
+export function lineOffset(slot) {
+  return (Number(slot) - 2.5) * 1.2;
+}
+
 // Keep a can on the start line. This only writes s and speed. It does not
 // pick a heading, a yaw, or a new frame.
 export function holdAtLine(ride, startS) {
@@ -441,7 +436,7 @@ function mixAngle(from, to, blend) {
 export const RECONNECT_MS = 8000;
 const RETRY_MS = 500;
 
-export function createPartyClient({ WebSocket: Socket = globalThis.WebSocket, reconnectMs = RECONNECT_MS, retryMs = RETRY_MS } = {}) {
+export function createPartyClient({ version = "", WebSocket: Socket = globalThis.WebSocket, reconnectMs = RECONNECT_MS, retryMs = RETRY_MS } = {}) {
   let handoff = null, client = null, room = null, socket = null;
   let beat = null, retry = null, generation = 0, seq = 0;
   const relayListeners = new Set();
@@ -456,7 +451,7 @@ export function createPartyClient({ WebSocket: Socket = globalThis.WebSocket, re
   }
   // Resolves when the relay is open. `lost` hears about a close after that.
   async function open(current, lost) {
-    const ticket = await client.request(`/rooms/${encodeURIComponent(room.code)}/relay-ticket`, {});
+    const ticket = await client.request(`/rooms/${encodeURIComponent(room.code)}/relay-ticket`, { version });
     if (current !== generation) return;
     const relay = new Socket(ticket.url, ["magna-realtime", `magna-ticket.${ticket.ticket}`]);
     socket = relay;
@@ -520,7 +515,6 @@ export function createPartyClient({ WebSocket: Socket = globalThis.WebSocket, re
     noteSlots(slots) { if (room) room = { ...room, slots }; },
     async leave() { if (room) await client.action(room.code, "leave"); },
     sendStick(stick) { return sendRelay({ kind: "stick", seq: ++seq, ...stick }); },
-    sendSnapshot(snapshot) { return sendRelay({ kind: "snapshot", seq: ++seq, ...snapshot }); },
     onRelay(listener) { relayListeners.add(listener); return () => relayListeners.delete(listener); },
   };
 }

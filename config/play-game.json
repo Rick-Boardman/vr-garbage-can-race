@@ -5,6 +5,7 @@
   "maxPlayers": 6,
   "instance": {
     "hasHost": true,
+    "serverRun": true,
     "readyWhen": "full",
     "minPlayers": 2,
     "arrivalTimeoutSeconds": 120,

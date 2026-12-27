@@ -8,7 +8,6 @@ import { CAN_COLORS, HAIR_COLORS, OLD_HAIR, RIDER_LOOKS, SKIN_COLORS, acceptedLo
 import { createMaterials } from "../src/materials.js";
 import {
   applyRiderEase,
-  canHostDevice,
   contactsOf,
   countdownLeft,
   createPartyClient,
@@ -54,16 +53,6 @@ test("solo=1 starts a ride and the plain address stays in the lobby", () => {
   assert.equal(wantsSolo("?solo=0"), false);
   assert.equal(wantsSolo("?solo=no"), false);
   assert.equal(wantsSolo("?seed=4&solo=yes"), true);
-});
-
-test("a phone cannot host and a headset can", () => {
-  assert.equal(canHostDevice({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)" }), false);
-  assert.equal(canHostDevice({ userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 7) Mobile" }), false);
-  assert.equal(canHostDevice({ userAgent: "Mozilla/5.0 (iPad)", screenMin: 800, touchPoints: 5 }), true);
-  assert.equal(canHostDevice({ screenMin: 600, touchPoints: 2 }), false);
-  assert.equal(canHostDevice({ userAgent: "Mozilla/5.0 OculusBrowser Quest", screenMin: 500, touchPoints: 2 }), true);
-  assert.equal(canHostDevice({ headset: true, screenMin: 400, touchPoints: 2 }), true);
-  assert.equal(canHostDevice({ userAgent: "Mozilla/5.0 Chrome", screenMin: 1080, touchPoints: 0 }), true);
 });
 
 test("poses round to centimeters and an ejected can reports the can", () => {

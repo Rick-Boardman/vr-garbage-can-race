@@ -13,28 +13,23 @@ import { createHotbarIcons } from "./hotbar-icons.js";
 import { RELEASE } from "./release.js";
 import { FOOT_RADIUS, START_S } from "./constants.js";
 import { createGameUi } from "./game-ui.js";
-import { openGameCore } from "./vendor/magna-play/6d6688ee3eb5/play-core.js";
+import { openGameCore } from "./vendor/magna-play/af3d0febf6ec/play-core.js";
 import {
-  canHostDevice,
   countdownLeft,
   createPartyClient,
-  applyGuestFace,
   applyRiderEase,
-  contactsOf,
   easePose,
   holdAtLine,
   hostWentSilent,
+  lineOffset,
   playBase,
   playSite,
   poseContacts,
-  poseOf,
   wantsSolo,
-  separatePack,
   settleGuestPrediction,
   slotIndex,
-  stickCommand,
-  takeJump,
 } from "./party.js";
+import { SERVER_VERSION } from "./server-version.js";
 import { createRemoteRiders } from "./remotes.js";
 import { garbageCanRaceYaw } from "@rb/arcade/course";
 import { checkCourseFrame, createCourse, districtAt, sampleCourse, wrapAngle } from "./course.js";
@@ -237,10 +232,8 @@ let magnaLobby = null;
 let gameEntry = 0;
 // The Arcade entry over the current Magna handoff: watch, table, arrival, countdown and chat.
 let tableEntry = null;
-const remoteRides = new Map();
-const sticksByActor = new Map();
 const shownSnapshot = new Map();
-const partyClient = createPartyClient();
+const partyClient = createPartyClient({ version: SERVER_VERSION });
 const lobby = createGameUi({
   onAlone: () => rideAlone(),
   onLook: () => wearLook(),
@@ -507,7 +500,7 @@ const boot = createSceneHudBootstrap({
       else if (index === HOTBAR.style) lobby.toggleStyle();
       else if (index === HOTBAR.help) hudSystem?.toggleHelp();
       else if (index === HOTBAR.leave) {
-        if (partyMode === "host" || partyMode === "player") beginLeave();
+        if (partyMode) beginLeave();
       } else if (index === HOTBAR.lobby) backToLobby();
       else if (index === HOTBAR.feedback) document.dispatchEvent(new Event("open-feedback"));
       else if (index === HOTBAR.tilt) {
@@ -749,7 +742,7 @@ function helpOpen() {
   return !!win && win.y > -1000;
 }
 function syncHillSlots(items) {
-  const canLeave = partyMode === "host" || partyMode === "player";
+  const canLeave = !!partyMode;
   const leave = items[HOTBAR.leave];
   if (leave) {
     leave.interactive = canLeave;
@@ -1229,36 +1222,11 @@ function rememberSlots(rows) {
     role: row.role || "",
   })).filter((row) => row.slot != null);
   partyClient.noteSlots(partySlots);
-  if (partyMode !== "host") return;
-  for (const row of partySlots) {
-    if (row.slot === mySlot) continue;
-    const waiting = sticksByActor.get(row.actor);
-    if (!waiting) continue;
-    const entry = ensureRemote(row.slot);
-    entry.stick = waiting;
-    noteLook(entry, waiting);
-    sticksByActor.delete(row.actor);
-    if (held()) continue;
-    wakeRemote(entry);
-    entry.lastStickAt = performance.now();
-  }
 }
 
 function slotFromActor(actor) {
   const found = partySlots.find((row) => row.actor === actor);
   return found ? found.slot : null;
-}
-
-function wakeRemote(entry) {
-  // Held at rest so an empty slot does not coast. The first stick starts it
-  // at the same speed a new hill gives the local can.
-  if (entry.lastStickAt !== 0) return;
-  entry.state.speed = createRideState(entry.state.s).speed;
-}
-
-function noteLook(entry, event) {
-  const look = acceptedLook(event);
-  if (look) entry.look = look;
 }
 
 function lookFields(raw) {
@@ -1267,9 +1235,9 @@ function lookFields(raw) {
   return { ...look };
 }
 
-function nameForSlot(slot, entry) {
+function nameForSlot(slot) {
   if (slot === mySlot) return cleanName(lobby.name());
-  return cleanName(entry?.name) || cleanName(partySlots.find((row) => row.slot === slot)?.displayName);
+  return cleanName(partySlots.find((row) => row.slot === slot)?.displayName);
 }
 
 function wearLook() {
@@ -1293,21 +1261,8 @@ function wearLook() {
   if (parent) parent.add(rider.root);
 }
 
-function ensureRemote(slot) {
-  let entry = remoteRides.get(slot);
-  if (!entry) {
-    const state = createRideState(START_S);
-    state.speed = 0;
-    state.seenJump = 0;
-    entry = { state, stick: null, lastStickAt: 0 };
-    remoteRides.set(slot, entry);
-  }
-  return entry;
-}
-
 function dropSlot(slot) {
   if (slot == null) return;
-  remoteRides.delete(slot);
   partySlots = partySlots.filter((row) => row.slot !== slot);
   partyClient.noteSlots(partySlots);
 }
@@ -1343,8 +1298,6 @@ function leaveParty(message, { tellHost = false } = {}) {
   latestSnapshot = null;
   lastSnapshotAt = 0;
   partySlots = [];
-  sticksByActor.clear();
-  remoteRides.clear();
   shownSnapshot.clear();
   try {
     if (tellHost) void partyClient.leave().catch(error => {
@@ -1409,10 +1362,6 @@ function backToLobby() {
   lobby.setHillChrome("none");
 }
 
-function lineOffset(slot) {
-  return (Number(slot) - 2.5) * 1.2;
-}
-
 function paintCountdown() {
   if (gate !== "countdown") {
     lobby.setCountdown("");
@@ -1433,23 +1382,17 @@ function releaseLine() {
   lobby.setCountdown("");
   lobby.setHillChrome("leave");
   if (!ride.eject) ride.speed = createRideState(START_S).speed;
-  for (const entry of remoteRides.values()) {
-    if (entry.stick && entry.lastStickAt === 0) {
-      wakeRemote(entry);
-      entry.lastStickAt = performance.now();
-    }
-  }
 }
 
 // The lobby keeps every seat until Magna starts the table. Only this handoff
 // loads the hill; the server withholds startsAt until all players report in.
 async function enterGame(handoff) {
-  if (!handoff.table.instance) throw new Error("This game needs Magna's instance policy before it can start.");
+  if (!handoff.table.instance?.serverRun) throw new Error("This game needs Magna's server to run the race.");
   if (partyClient.code === handoff.table.code && partyMode) return;
   const entry = ++gameEntry;
   arrivalRequested = false;
   arrivalReady = false;
-  partyMode = handoff.seat.role === "host" ? "host" : "player";
+  partyMode = "player";
   mySlot = slotIndex(handoff.seat) ?? 0;
   lobby.setName(handoff.seat.displayName);
   try {
@@ -1542,7 +1485,6 @@ function applyTable(next) {
     heldStartsAt = "";
     sawSnapshot = false;
     latestSnapshot = null;
-    remoteRides.clear();
     shownSnapshot.clear();
     newHill(Number(next.seed) >>> 0 || 1);
   }
@@ -1577,30 +1519,10 @@ function onPartyEvent(event) {
   }
   if (event.kind === "joined") {
     rememberSlots(event.slots);
-    const slot = slotIndex(event);
-    if (partyMode === "host" && slot != null && slot !== mySlot) ensureRemote(slot);
-    return;
-  }
-  if (event.kind === "stick" && partyMode === "host") {
-    if (!event.actor || slotFromActor(event.actor) === mySlot) return;
-    const slot = slotFromActor(event.actor);
-    if (slot == null) {
-      sticksByActor.set(event.actor, event);
-      return;
-    }
-    sticksByActor.delete(event.actor);
-    const entry = ensureRemote(slot);
-    entry.stick = event;
-    noteLook(entry, event);
-    const named = cleanName(event.displayName);
-    if (named) entry.name = named;
-    if (held()) return;
-    wakeRemote(entry);
-    entry.lastStickAt = performance.now();
     return;
   }
   if (event.kind === "closed") {
-    leaveParty(event.reason === "host-left" ? "The host left." : "The room closed.");
+    leaveParty(event.reason === "server" ? "The race stopped on the server." : "The room closed.");
     return;
   }
   if (event.kind === "left") {
@@ -1619,57 +1541,8 @@ function onPartyEvent(event) {
 
 function noteHostSilence() {
   if (gate === "racing" && partyMode === "player" && sawSnapshot && hostWentSilent(lastSnapshotAt, performance.now())) {
-    leaveParty("The host left.");
+    leaveParty("The race stopped answering.");
   }
-}
-
-function planRemoteFrame() {
-  const now = performance.now();
-  const planned = [];
-  for (const [slot, entry] of [...remoteRides]) {
-    if (entry.lastStickAt === 0) continue;
-    const age = (now - entry.lastStickAt) / 1000;
-    const command = stickCommand(entry.stick, age);
-    if (!command) {
-      remoteRides.delete(slot);
-      continue;
-    }
-    planned.push({
-      slot,
-      entry,
-      command,
-      jump: takeJump(entry.state, command),
-    });
-  }
-  return planned;
-}
-
-function stepPlannedRemote(planned, slice, hazards) {
-  for (const row of planned) {
-    if (!remoteRides.has(row.slot)) continue;
-    const command = row.command;
-    applyGuestFace(row.entry.state, command);
-    stepRide(row.entry.state, {
-      dt: slice,
-      steer: command.steer || 0,
-      throttle: command.throttle || 0,
-      jump: row.jump,
-      strafe: command.strafe || 0,
-      feature: row.entry.look?.feature || "none",
-      sample: sampleCourse(course, row.entry.state.s),
-      canSample: row.entry.state.eject ? sampleCourse(course, row.entry.state.eject.canS) : null,
-      hazards,
-    });
-    row.entry.state.events.length = 0;
-  }
-}
-
-function resolvePlayers() {
-  const bodies = contactsOf(ride, mySlot, true);
-  for (const [slot, entry] of remoteRides) {
-    bodies.push(...contactsOf(entry.state, slot, true));
-  }
-  if (bodies.length > 1) separatePack(bodies);
 }
 
 function guestSnapshotBodies() {
@@ -1730,18 +1603,6 @@ function easeLocalRider(step, now) {
 
 function publishRemotePoses(now) {
   const live = new Set();
-  if (partyMode === "host") {
-    for (const [slot, entry] of remoteRides) {
-      live.add(slot);
-      remotes.show(slot, {
-        ...poseOf(entry.state),
-        ...lookFields(entry.look),
-        displayName: nameForSlot(slot, entry),
-      }, now, true);
-    }
-    remotes.retain(live);
-    return;
-  }
   if (partyMode !== "player" || !latestSnapshot) {
     remotes.retain(live);
     return;
@@ -1766,44 +1627,25 @@ function publishRemotePoses(now) {
 
 function sendParty(step) {
   if (gate !== "waiting" && gate !== "countdown" && gate !== "racing") return;
-  if (partyMode === "player") {
-    if (pending.jump && !jumpHeld) jumpSeq += 1;
-    jumpHeld = !!pending.jump;
-  } else {
+  if (!partyMode) {
     jumpHeld = false;
+    return;
   }
-  if (!partyMode) return;
+  if (pending.jump && !jumpHeld) jumpSeq += 1;
+  jumpHeld = !!pending.jump;
   relaySendAt += step;
   if (relaySendAt < 0.05) return;
   relaySendAt = 0;
-  if (partyMode === "player") {
-    const resting = held();
-    partyClient.sendStick({
-      steer: resting ? 0 : pending.steer || 0,
-      throttle: resting ? 0 : pending.throttle || 0,
-      strafe: resting ? 0 : pending.strafe || 0,
-      face: ride.eject ? Math.round((ride.eject.face || 0) * 100) / 100 : 0,
-      jumpSeq,
-      displayName: cleanName(lobby.name()),
-      ...lookFields(lobby.look()),
-    });
-    return;
-  }
-  const riders = [{
-    slot: mySlot,
-    ...poseOf(ride),
+  const resting = held();
+  partyClient.sendStick({
+    steer: resting ? 0 : pending.steer || 0,
+    throttle: resting ? 0 : pending.throttle || 0,
+    strafe: resting ? 0 : pending.strafe || 0,
+    face: ride.eject ? Math.round((ride.eject.face || 0) * 100) / 100 : 0,
+    jumpSeq,
+    displayName: cleanName(lobby.name()),
     ...lookFields(lobby.look()),
-    displayName: nameForSlot(mySlot),
-  }];
-  for (const [slot, entry] of remoteRides) {
-    riders.push({
-      slot,
-      ...poseOf(entry.state),
-      ...lookFields(entry.look),
-      displayName: nameForSlot(slot, entry),
-    });
-  }
-  partyClient.sendSnapshot({ riders, cars: town.fleet() });
+  });
 }
 
 function noteFrame() {
@@ -1881,26 +1723,7 @@ function tickBody(dt) {
       speed: Math.hypot(ejectedNow.canSpeed || 0, ejectedNow.canLat || 0),
     }];
   }
-  if (partyMode === "host") {
-    const feet = [];
-    for (const entry of remoteRides.values()) {
-      const remote = entry.state.eject;
-      if (!remote) continue;
-      feet.push({
-        s: remote.bodyS,
-        offset: remote.bodyOffset,
-        radius: FOOT_RADIUS,
-        speed: Math.hypot(remote.bodyAlong || 0, remote.bodyLat || 0),
-        onFoot: true,
-      });
-    }
-    if (feet.length) body.feet = feet;
-  }
   const focusS = ride.eject ? Math.max(ride.eject.bodyS, ride.eject.canS) : ride.s;
-  let rideS = focusS;
-  if (partyMode === "host") {
-    for (const entry of remoteRides.values()) rideS = Math.min(rideS, entry.state.s);
-  }
   if (held()) {
     const stagger = !!partyMode;
     const line = [{
@@ -1908,31 +1731,17 @@ function tickBody(dt) {
       offset: stagger ? lineOffset(mySlot) : (ride.offset || 0),
       radius: 0.6,
     }];
-    if (partyMode === "host") {
-      for (const [slot, entry] of remoteRides) {
-        line.push({
-          s: START_S,
-          offset: stagger ? lineOffset(slot) : (entry.state.offset || 0),
-          radius: 0.6,
-        });
-      }
-    }
     body.line = line;
   }
   if (partyMode === "player" && Array.isArray(latestSnapshot?.cars)) body.cars = latestSnapshot.cars;
-  const hazards = town.update(course, rideS, step, elapsed, body);
+  const hazards = town.update(course, focusS, step, elapsed, body);
   ride.events.length = 0;
   const slices = Math.max(1, Math.ceil(step / 0.02));
   const slice = step / slices;
-  const planned = partyMode === "host" && !held() ? planRemoteFrame() : null;
   if (held()) {
     holdAtLine(ride, START_S);
     const stagger = !!partyMode;
     ride.offset = stagger ? lineOffset(mySlot) : 0;
-    for (const [slot, entry] of remoteRides) {
-      holdAtLine(entry.state, START_S);
-      entry.state.offset = stagger ? lineOffset(slot) : 0;
-    }
   } else {
     for (let index = 0; index < slices; index += 1) {
       stepRide(ride, {
@@ -1950,10 +1759,6 @@ function tickBody(dt) {
         const { mine, blockers } = guestSnapshotBodies();
         if (remotes) blockers.push(...remoteBlockers(performance.now()));
         if (blockers.length) settleGuestPrediction(ride, mine, blockers, mySlot);
-      }
-      if (planned) {
-        stepPlannedRemote(planned, slice, hazards);
-        resolvePlayers();
       }
     }
   }
@@ -2037,8 +1842,6 @@ function mountLobby() {
     art: "./docs/hero.png",
     baseUrl: `${playBase(window.location.search)}/api/play`,
     site: playSite(window.location.hostname) || undefined,
-    canHost: () => canHostDevice(deviceFacts()),
-    hostDisabledReason: "A phone cannot host. Join a table from here.",
     onStart: enterGame,
   });
 }
