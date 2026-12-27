@@ -9,5 +9,8 @@
     "minPlayers": 2,
     "arrivalTimeoutSeconds": 120,
     "roomGuests": true
-  }
+  },
+  "boards": [
+    { "key": "daily-1000m", "name": "Today's fastest 1000 metres", "better": "lower", "unit": "s", "decimals": 2, "daily": true, "lowest": 33 }
+  ]
 }

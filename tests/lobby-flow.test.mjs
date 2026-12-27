@@ -6,10 +6,14 @@ import vm from "node:vm";
 import { createGameEntry } from "@rb/arcade/entry";
 import { createPartyClient } from "../src/party.js";
 
-test("the vendored lobby is the exact immutable Magna release", () => {
-  const bytes = readFileSync(new URL("../src/vendor/magna-play/61275e8c5542/play-lobby.js", import.meta.url));
-  assert.equal(createHash("sha256").update(bytes).digest("hex"),
-    "4128c24f64e7ece791ad9dec63968c2f5b8b388b8c6ce6b669acbcaab52e2f6d");
+test("the vendored modules are the exact immutable Magna release", () => {
+  for (const [name, sum] of [
+    ["play-lobby.js", "8d03f8d99d0ebf61b86a6362e1677f63bf03535fc658ce27da70e2753cb8eebe"],
+    ["play-core.js", "1de15fe0b1849b07f9dd10e40f0593f89941803790972190723957979968b749"],
+  ]) {
+    const bytes = readFileSync(new URL(`../src/vendor/magna-play/6d6688ee3eb5/${name}`, import.meta.url));
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), sum);
+  }
 });
 
 const source = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");

@@ -1,12 +1,11 @@
-# Pinned Magna Play lobby
+# Pinned Magna Play modules
 
-`61275e8c5542/play-lobby.js` is the unmodified, self-contained module published at
-https://dev.magnacms.com/mfes/mfe-play/61275e8c5542/play-lobby.js
-(also published on www.magnacms.com), from Magna main `2bb5142`.
+Unmodified, self-contained modules from Magna Play's release `6d6688ee3eb5`, published at
+https://dev.magnacms.com/mfes/mfe-play/6d6688ee3eb5/ :
 
-SHA-256: `4128c24f64e7ece791ad9dec63968c2f5b8b388b8c6ce6b669acbcaab52e2f6d`.
+- `play-core.js`, SHA-256 `1de15fe0b1849b07f9dd10e40f0593f89941803790972190723957979968b749`: saves and leaderboards, imported by src/main.js
+- `play-lobby.js`, SHA-256 `8d03f8d99d0ebf61b86a6362e1677f63bf03535fc658ce27da70e2753cb8eebe`: the game lobby, imported by src/game-ui.js
 
-Magna owns this module. Update by replacing the immutable release directory and
-the import in src/game-ui.js after verifying its contract and checksum. Do not
-edit the vendored bytes. Source: Rick-Boardman/websites-www-magnacms-com,
-features/play/browser; contract: docs/15-third-party-feature-contract.md §9.
+Magna Play owns them. To update, replace the immutable release directory, the imports and
+these checksums. Do not edit the vendored bytes. Source and manual: Rick-Boardman/magna-play,
+features/play/browser and README.md.
