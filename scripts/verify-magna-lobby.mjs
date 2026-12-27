@@ -53,7 +53,7 @@ try {
       errors.push(error.message);
       failBrowser(new Error(`[gcr-lobby-proof] ${names[index]} browser error: ${error.message}`));
     });
-    // Keeps the race's own connections, so the proof can cut one, and counts what each receives.
+    // Keeps the room server connections, so the proof can cut the race's, and counts what each receives.
     await page.addInitScript(() => {
       const relays = window.__gcrRelays = [];
       window.WebSocket = class extends WebSocket {
@@ -128,10 +128,12 @@ try {
   pass("The Halo RIDERS panel sends and renders table chat in both browsers");
   for (const page of pages) await waitGate(page, "racing");
   pass("Both browsers release the start line after the shared countdown");
+  // The lobby and the chat have connections of their own; the race's is the one that gets snapshots.
+  for (const page of pages) await page.evaluate(() => { window.__gcrRace = () => window.__gcrRelays.filter(relay => relay.kinds.snapshot); });
   // Each player in turn loses the connection. Both stay racing past the time the room would have been told.
-  for (const [page, name, hears] of [[guest, "guest", "snapshot"], [host, "host", "stick"]]) {
-    await page.evaluate(() => window.__gcrRelays.at(-1).close());
-    await guard(page.waitForFunction(kind => window.__gcrRelays.length === 2 && window.__gcrRelays[1].kinds[kind] > 20, hears));
+  for (const [page, name] of [[guest, "guest"], [host, "host"]]) {
+    await page.evaluate(() => window.__gcrRace()[0].close());
+    await guard(page.waitForFunction(() => window.__gcrRace()[1]?.kinds.snapshot > 20));
     await page.waitForTimeout(9000);
     for (const each of pages) {
       const now = await state(each);
@@ -140,6 +142,27 @@ try {
     }
     pass(`The ${name} loses the connection, reconnects, and both players keep racing`);
   }
+  // The one who opened the table closes the tab. The server runs the race, so it goes on.
+  const drawn = () => guest.evaluate(() => window.__gcrRace().at(-1).kinds.snapshot);
+  await host.close();
+  await guest.waitForTimeout(13000);
+  const [alone, count] = [await state(guest), await drawn()];
+  assert.equal(alone.gate, "racing", "The race ended with its host's tab.");
+  await guest.waitForTimeout(1000);
+  assert.ok(await drawn() - count >= 12, "The server stopped sending the race.");
+  // A rider nobody steered has crashed by now and may stand against something: one way or another is free.
+  let moved = 0;
+  for (const key of ["s", "a", "d", "w"]) {
+    await guest.keyboard.down(key);
+    await guest.waitForTimeout(3000);
+    await guest.keyboard.up(key);
+    const now = await state(guest);
+    moved = Math.max(moved, Math.hypot(now.x - alone.x, now.z - alone.z));
+  }
+  assert.ok(moved > 1, `The guest's controls no longer move them (${moved} m).`);
+  await guest.screenshot({ path: `${dir}/host-gone.png` });
+  pass("The host closes the tab and the other player keeps racing");
+  pages.shift();
   // No physical headset is connected. Hardware and successful immersive entry are explicitly unverified.
   for (const page of pages) {
     const failures = await page.evaluate(() => window.__garbageCanRace.errors);

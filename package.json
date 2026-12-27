@@ -25,5 +25,8 @@
     "@rb/halo": "github:Rick-Boardman/vr-halo#v0.8.7",
     "three": "0.185.1",
     "troika-three-text": "0.52.4"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

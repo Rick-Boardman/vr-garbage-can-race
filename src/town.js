@@ -419,6 +419,7 @@ export function busPace({ cruise = 0, dwell = 0, ahead = null, dt = 0 } = {}) {
 }
 const BEHIND = 36;
 const AHEAD = 150;
+const NEAR = 20;
 
 function mulberry32(seed) {
   let value = seed >>> 0;
@@ -1945,15 +1946,21 @@ export function createTown(THREE, scene, materials, props) {
     const viewS = player && Number.isFinite(player.s) ? player.s : rideS;
     const spanLo = Math.min(rideS, viewS);
     const spanHi = Math.max(rideS, viewS);
-    const first = Math.floor((spanLo - BEHIND) / CHUNK_LENGTH);
-    const last = Math.floor((spanHi + AHEAD) / CHUNK_LENGTH);
+    const wanted = new Set();
+    const want = (from, to) => {
+      const last = Math.floor(to / CHUNK_LENGTH);
+      for (let index = Math.max(0, Math.floor(from / CHUNK_LENGTH)); index <= last; index += 1) wanted.add(index);
+    };
+    want(spanLo - BEHIND, spanHi + AHEAD);
+    // Riders the room server races may be far apart. Each needs the street they are on.
+    for (const s of player?.near || []) want(s - NEAR, s + NEAR);
     for (const [index, chunk] of chunks) {
-      if (index < first || index > last) {
+      if (!wanted.has(index)) {
         disposeRoot(chunk.root);
         chunks.delete(index);
       }
     }
-    for (let index = Math.max(0, first); index <= last; index += 1) {
+    for (const index of wanted) {
       if (!chunks.has(index)) chunks.set(index, buildChunk(course, index));
     }
 

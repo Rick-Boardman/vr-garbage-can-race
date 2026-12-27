@@ -133,11 +133,11 @@ local ignored `.scratchpad/` directory for scoped cleanup if needed.
 
 ### Multiplayer
 
-The front room is Magna's Play lobby, pinned to release `61275e8c5542` as
+The front room is Magna's Play lobby, pinned to release `af3d0febf6ec` as
 unmodified bytes under `src/vendor/magna-play/`. It owns names, invitations, tables,
-lobby chat and private game-room history. The game supplies its slug, artwork,
-phone hosting restriction and the rider/can dresser. It keeps the hill simulation,
-stick/pose relay and Halo's RIDERS chat panel.
+lobby chat and private game-room history. The game supplies its slug, artwork
+and the rider/can dresser. It keeps the hill simulation, the stick/pose relay and Halo's
+RIDERS chat panel.
 
 Players stay in the lobby until their table starts. Then everyone loads the same
 hill and waits in a start lane. Desktop reports arrival once the scene and relay
@@ -147,16 +147,27 @@ after all remaining seats report in. The HUD shows seated names and countdown;
 the same authorized table chat appears on desktop and in VR. `@rb/arcade/entry`
 watches the table, reports arrival once and runs the countdown. A failed arrival
 is terminal: the rider gives up the seat and returns to the lobby with the reason.
-A missing instance policy refuses entry.
+A table the server does not run refuses entry.
 
-Race packets pass through Magna's room server, which delivers them in order. A
-rider whose connection drops keeps racing on screen while the game reconnects.
+Magna's room server runs the race, so it goes on whoever leaves, and any device can
+open a table. `src/server.js` is the race without a page: the same driving, traffic and
+collision code as the browser's. Every rider's browser sends its stick, draws the server's
+snapshots and rides ahead of them locally, so steering answers at once. The server keeps
+the race every second and goes on with it after a restart. A rider whose tab sleeps for 8
+seconds waits where they are, out of the others' way.
+
+After a change to anything the server runs, `node scripts/build-server.mjs <Core checkout>`
+writes the server's file into Core and its name into `src/server-version.js`; `npm test`
+fails until it has been run. Release Core's room server first (its docs/15 §11), then this
+game. A page with another build than the server's is told to reload.
+
+A rider whose connection drops keeps racing on screen while the game reconnects.
 After 8 seconds away they return to the lobby.
 
 `config/play-game.json` is the game registration to apply through Magna's
 `POST /api/play/admin/games` on each target site before publishing this version.
-It allows guests, caps tables at six, requires two to start, preserves an
-authoritative host, and gives loading players 120 seconds to arrive. Magna owns
+It allows guests, caps tables at six, requires two to start, has the
+server run the race, and gives loading players 120 seconds to arrive. Magna owns
 enforcement and expiration. On gamesinbloom.com the client sends the `gamesinbloom` site;
 loopback uses the default Play site. No game code names a transport topic.
 
@@ -229,6 +240,7 @@ Magna handoff/arrival lifecycle through `@rb/arcade/entry`, terminal arrival fai
 | `src/game-ui.js` | Pinned Magna lobby integration, solo entry and game chrome |
 | `src/dresser.js` | Game-owned rider/can styling and preview |
 | `src/party.js` | Stick/pose relay, rider contact and pose easing |
+| `src/server.js` | The race as Magna's room server runs it |
 | `src/frame.js` | One downhill basis for the can, cars, and people |
 | `scripts/serve.mjs` | Loopback static server |
 

@@ -8,10 +8,10 @@ import { createPartyClient } from "../src/party.js";
 
 test("the vendored modules are the exact immutable Magna release", () => {
   for (const [name, sum] of [
-    ["play-lobby.js", "8d03f8d99d0ebf61b86a6362e1677f63bf03535fc658ce27da70e2753cb8eebe"],
+    ["play-lobby.js", "2dfe9342080a85834fda1300ccb47eaf2001f4d61193df93d1d1455e51685993"],
     ["play-core.js", "1de15fe0b1849b07f9dd10e40f0593f89941803790972190723957979968b749"],
   ]) {
-    const bytes = readFileSync(new URL(`../src/vendor/magna-play/6d6688ee3eb5/${name}`, import.meta.url));
+    const bytes = readFileSync(new URL(`../src/vendor/magna-play/af3d0febf6ec/${name}`, import.meta.url));
     assert.equal(createHash("sha256").update(bytes).digest("hex"), sum);
   }
 });
@@ -24,7 +24,7 @@ const handlers = ["raceUsageEnabled", "enterGame", "entryHooks", "reportArrival"
 }).join("\n");
 
 function player({ headset = false, actor = "host", arrive } = {}) {
-  const table = { code: "ABCD", phase: "loading", seed: 42, startsAt: null, instance: { hasHost: true },
+  const table = { code: "ABCD", phase: "loading", seed: 42, startsAt: null, instance: { serverRun: true, hasHost: true },
     slots: [{ index: 0, actor: "host", role: "host", displayName: "Ada" }, { index: 1, actor: "guest", role: "player", displayName: "Bo" }] };
   const seat = table.slots.find(row => row.actor === actor);
   let callbacks = null;
@@ -215,10 +215,10 @@ function connection() {
     read: refuse, arrive: refuse, chat: { watch: refuse, messages: refuse, say: refuse },
   };
   const play = {
-    async request(path) { requests.push(path); return { url: "ws://relay", ticket: "test" }; },
+    async request(path, body) { assert.deepEqual(body, { version: "v1" }); requests.push(path); return { url: "ws://relay", ticket: "test" }; },
     async action(code, action) { requests.push([code, action]); },
   };
-  const client = createPartyClient({ WebSocket: Socket });
+  const client = createPartyClient({ version: "v1", WebSocket: Socket });
   return { client, handoff, play, requests };
 }
 
@@ -232,9 +232,7 @@ test("the relay is game-owned and uses nothing of the handoff but its table and 
     assert.equal(c.client.code, "ABCD");
     assert.equal(c.client.actor, "a");
     assert.equal(c.client.sendStick({ steer: 0.5 }), true);
-    assert.equal(c.client.sendSnapshot({ riders: [] }), true);
-    assert.equal(socket.sent.at(-2).body.kind, "stick");
-    assert.equal(socket.sent.at(-1).body.kind, "snapshot");
+    assert.equal(socket.sent.at(-1).body.kind, "stick");
     socket.fire("message", { data: JSON.stringify({ type: "event", event: { kind: "stick", actor: "other" } }) });
     assert.equal(events.at(-1).kind, "stick");
     await c.client.leave();
@@ -249,7 +247,7 @@ test("the relay is game-owned and uses nothing of the handoff but its table and 
 const settle = () => new Promise(resolve => setTimeout(resolve, 5));
 function reconnecting(options) {
   const c = connection();
-  c.client = createPartyClient({ WebSocket: Socket, retryMs: 1, ...options });
+  c.client = createPartyClient({ version: "v1", WebSocket: Socket, retryMs: 1, ...options });
   c.events = [];
   c.client.onRelay(event => c.events.push(event));
   return c;
@@ -262,7 +260,7 @@ test("a dropped relay reconnects with a new ticket and the rider stays in the ra
     const first = Socket.made.at(-1);
     let refusals = 2;
     const request = c.play.request;
-    c.play.request = async path => { if (refusals-- > 0) throw new Error("offline"); return request(path); };
+    c.play.request = async (path, body) => { if (refusals-- > 0) throw new Error("offline"); return request(path, body); };
     first.close();
     assert.equal(c.client.sendStick({ steer: 1 }), false);
     await new Promise(resolve => setTimeout(resolve, 60));
