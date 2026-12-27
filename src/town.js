@@ -494,6 +494,7 @@ export function clearOf(offset, s, dir, blockers) {
   let next = offset;
   const travel = dir >= 0 ? 1 : -1;
   for (let pass = 0; pass < 3; pass += 1) {
+    const before = next;
     for (const block of blockers) {
       const along = (block.s - s) * travel;
       const halfL = block.halfL || 0;
@@ -504,6 +505,8 @@ export function clearOf(offset, s, dir, blockers) {
       const side = lateral === 0 ? (next >= 0 ? 1 : -1) : Math.sign(lateral);
       next = block.offset + side * (reach + 0.08);
     }
+    // A pass that moved nobody would only repeat itself.
+    if (next === before) break;
   }
   return next;
 }
@@ -516,6 +519,8 @@ export function separateCircle(offset, s, radius, blockers) {
   const pad = 0.04;
   const body = radius || 0.42;
   for (let pass = 0; pass < 3; pass += 1) {
+    const before = next;
+    const start = along;
     for (const block of blockers) {
       const ds = along - block.s;
       const dl = next - block.offset;
@@ -535,11 +540,12 @@ export function separateCircle(offset, s, radius, blockers) {
         continue;
       }
       const reach = body + (block.radius ?? block.halfW ?? 0.5);
-      if (Math.hypot(ds, dl) >= reach) continue;
+      if (Math.abs(ds) >= reach || Math.abs(dl) >= reach || Math.hypot(ds, dl) >= reach) continue;
       // Step sideways. Pushing back along the sidewalk just walks them into it again.
       const side = dl === 0 ? (next >= block.offset ? 1 : -1) : Math.sign(dl);
       next = block.offset + side * (reach + pad);
     }
+    if (next === before && along === start) break;
   }
   return { s: along, offset: next };
 }
@@ -2270,11 +2276,11 @@ export function createTown(THREE, scene, materials, props) {
     }
 
     function around(actor) {
-      const blocks = scenery.slice();
-      for (const body of crowd) {
-        if (body.actor === actor) continue;
-        blocks.push(body);
-      }
+      // Everything that uses these looks at most 6 metres past a block's end.
+      const blocks = [];
+      const close = (body) => Math.abs(body.s - actor.s) < 12 + (body.halfL || body.radius || 0);
+      for (const body of scenery) if (close(body)) blocks.push(body);
+      for (const body of crowd) if (body.actor !== actor && close(body)) blocks.push(body);
       return blocks;
     }
 
