@@ -167,12 +167,12 @@ close its message and choose Ride alone. `?solo=1` opens the hill directly
 without connecting to the lobby. Returning to the lobby mounts it on demand.
 
 The agent proof is `pwsh -NoProfile -File scripts/Verify-MagnaLobby.ps1`.
-It needs the existing Magna checkout/venv and AWS dev credentials, plus optional
+It needs the existing Magna checkout and AWS dev credentials, plus optional
 Playwright/Chrome tooling. It mints and revokes a dev machine token, applies the
 canonical game policy on dev (retained), and runs two isolated Chrome contexts
 against the actual dev API through a local proxy. It verifies invite, seating,
-start, delayed arrival, shared countdown, HUD chat and racing, then leaves its
-own table. Screenshots/results go to `.scratchpad/magna-lobby-proof/`.
+start, delayed arrival, shared countdown, HUD chat, racing and a dropped connection
+on each side, then leaves its own table. Screenshots/results go to `.scratchpad/magna-lobby-proof/`.
 The proof adds read-only HUD instrumentation and delays one arrival request;
 it does not mock server responses. It neither deploys nor writes production.
 Physical Quest entry and VR chat have not been exercised on hardware.
