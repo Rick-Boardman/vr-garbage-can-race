@@ -149,6 +149,10 @@ watches the table, reports arrival once and runs the countdown. A failed arrival
 is terminal: the rider gives up the seat and returns to the lobby with the reason.
 A missing instance policy refuses entry.
 
+Race packets pass through Magna's room server, which delivers them in order. A
+rider whose connection drops keeps racing on screen while the game reconnects.
+After 8 seconds away they return to the lobby.
+
 `config/play-game.json` is the game registration to apply through Magna's
 `POST /api/play/admin/games` on each target site before publishing this version.
 It allows guests, caps tables at six, requires two to start, preserves an

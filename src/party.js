@@ -434,53 +434,74 @@ function mixAngle(from, to, blend) {
 // RIDERS chat come from @rb/arcade/entry over the same handoff; this socket
 // only carries the game's own sticks and poses (and the room events Magna
 // fans out on it).
-export function createPartyClient({ WebSocket: Socket = globalThis.WebSocket } = {}) {
+//
+// A connection that drops during a race is opened again with a new ticket.
+// The room is told only when a rider has been away for 8 seconds, so one who
+// is back by then was never gone. After that the race is over for them.
+export const RECONNECT_MS = 8000;
+const RETRY_MS = 500;
+
+export function createPartyClient({ WebSocket: Socket = globalThis.WebSocket, reconnectMs = RECONNECT_MS, retryMs = RETRY_MS } = {}) {
   let handoff = null, client = null, room = null, socket = null;
-  let beat = null, generation = 0, seq = 0;
+  let beat = null, retry = null, generation = 0, seq = 0;
   const relayListeners = new Set();
   const emit = event => { for (const listener of relayListeners) listener(event); };
   function stop() {
     generation++;
     clearInterval(beat); beat = null;
+    clearTimeout(retry); retry = null;
     const previous = socket; socket = null;
     previous?.close();
     handoff = null; client = null; room = null;
+  }
+  // Resolves when the relay is open. `lost` hears about a close after that.
+  async function open(current, lost) {
+    const ticket = await client.request(`/rooms/${encodeURIComponent(room.code)}/relay-ticket`, {});
+    if (current !== generation) return;
+    const relay = new Socket(ticket.url, ["magna-realtime", `magna-ticket.${ticket.ticket}`]);
+    socket = relay;
+    relay.addEventListener("message", message => {
+      if (current !== generation || socket !== relay) return;
+      let payload;
+      try { payload = JSON.parse(String(message.data)); } catch { return; }
+      if (payload.type === "event" && payload.event?.kind !== "probe") emit(payload.event);
+    });
+    if (relay.readyState !== 1) await new Promise((resolve, reject) => {
+      relay.addEventListener("open", resolve, { once: true });
+      relay.addEventListener("error", () => reject(new Error("The race relay could not connect.")), { once: true });
+      relay.addEventListener("close", () => reject(new Error("The race relay closed.")), { once: true });
+    });
+    if (current !== generation) return;
+    relay.send(JSON.stringify({ action: "subscribe" }));
+    relay.addEventListener("close", () => { if (current === generation && socket === relay) lost(); });
+    clearInterval(beat);
+    beat = setInterval(() => {
+      if (relay.readyState === 1) relay.send(JSON.stringify({ action: "heartbeat" }));
+    }, 60000);
+  }
+  function reopen(current) {
+    const until = Date.now() + reconnectMs;
+    console.warn("[gcr:party] the race relay dropped; reconnecting");
+    const attempt = async () => {
+      if (current !== generation) return;
+      try { await open(current, () => reopen(current)); }
+      catch (error) {
+        if (current !== generation) return;
+        // The table refused this rider, or the time is up.
+        const refused = error?.status >= 400 && error.status < 500;
+        if (!refused && Date.now() + retryMs < until) { retry = setTimeout(attempt, retryMs); return; }
+        console.error("[gcr:party]", error);
+        emit({ kind: "transport-error", message: "The race relay disconnected. Return to the lobby to rejoin." });
+      }
+    };
+    void attempt();
   }
   async function connect(next, playClient) {
     stop();
     const current = generation;
     handoff = next; client = playClient; room = next.table;
-    function failed(error) {
-      if (current !== generation) return;
-      console.error("[gcr:party]", error);
-      emit({ kind: "transport-error", message: error.message });
-    }
-    try {
-      const ticket = await playClient.request(`/rooms/${encodeURIComponent(next.table.code)}/relay-ticket`, {});
-      if (current !== generation) return;
-      const relay = new Socket(ticket.url, ["magna-realtime", `magna-ticket.${ticket.ticket}`]);
-      socket = relay;
-      beat = setInterval(() => {
-        if (relay.readyState === 1) relay.send(JSON.stringify({ action: "heartbeat" }));
-      }, 60000);
-      relay.addEventListener("open", () => relay.send(JSON.stringify({ action: "subscribe" })));
-      relay.addEventListener("message", message => {
-        if (current !== generation) return;
-        let payload;
-        try { payload = JSON.parse(String(message.data)); } catch { return; }
-        if (payload.type === "event" && payload.event?.kind !== "probe") emit(payload.event);
-      });
-      relay.addEventListener("close", () => {
-        if (current === generation) failed(new Error("The race relay disconnected. Return to the lobby to rejoin."));
-      });
-      relay.addEventListener("error", () => failed(new Error("The race relay could not connect.")));
-      await new Promise((resolve, reject) => {
-        if (relay.readyState === 1) return resolve();
-        relay.addEventListener("open", resolve, { once: true });
-        relay.addEventListener("error", () => reject(new Error("The race relay could not connect.")), { once: true });
-        relay.addEventListener("close", () => reject(new Error("The race relay closed.")), { once: true });
-      });
-    } catch (error) {
+    try { await open(current, () => reopen(current)); }
+    catch (error) {
       if (current === generation) stop();
       throw error;
     }
