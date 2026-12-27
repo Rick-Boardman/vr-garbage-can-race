@@ -182,6 +182,10 @@ existing Magna tree workflow (its `src/` copy includes the pinned module), and a
 the target Play site. This integration adds no infrastructure or recurring
 baseline charge; it uses existing static, API and WebSocket traffic.
 
+### Today's leaderboard
+
+Everyone who rides alone gets the same hill until midnight UTC. A signed-in member's best 1000 metres that day is on the board at the entry, through Magna Play's `play-core.js` in `src/vendor/magna-play`. The board is declared in `config/play-game.json`. A time is what the game reports; Play refuses one faster than the can can roll.
+
 ### Controls
 
 | Input | Effect |

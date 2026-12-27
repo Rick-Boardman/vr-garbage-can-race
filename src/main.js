@@ -13,6 +13,7 @@ import { createHotbarIcons } from "./hotbar-icons.js";
 import { RELEASE } from "./release.js";
 import { FOOT_RADIUS, START_S } from "./constants.js";
 import { createGameUi } from "./game-ui.js";
+import { openGameCore } from "./vendor/magna-play/6d6688ee3eb5/play-core.js";
 import {
   canHostDevice,
   countdownLeft,
@@ -141,7 +142,25 @@ function isCoarse() {
 }
 
 const params = new URLSearchParams(window.location.search);
-const dailySeed = Number(new Date().toISOString().slice(0,10).replaceAll("-", ""));
+const DAILY = "daily-1000m";
+const dailyDay = new Date().toISOString().slice(0,10);
+const dailySeed = Number(dailyDay.replaceAll("-", ""));
+const core = openGameCore({
+  game: "garbage-can-race", site: playSite(window.location.hostname) || undefined,
+  baseUrl: `${playBase(window.location.search)}/api/play`, displayName: () => lobby.name(),
+});
+async function showDaily() {
+  try { lobby.setDaily(await core.scores.top(DAILY, { day: dailyDay, take: 5 })); }
+  catch (error) { console.warn("[race:daily]", error); }
+}
+async function enterDaily(seconds) {
+  try {
+    const entered = await core.scores.submit(DAILY, seconds, dailyDay);
+    const said = entered ? " · #"+entered.rank+" today" : (await core.player())?.kind === "guest" ? " · sign in to be ranked" : "";
+    if (sprintDone && said) pace += said;
+    if (entered?.improved) await showDaily();
+  } catch (error) { console.warn("[race:daily]", error); }
+}
 const seedParam = params.has("seed") ? Number(params.get("seed")) : dailySeed;
 let sprint = splitTimes(250,4), runTime=0, pace="", sprintDone=false;
 function sprintFrame(dt, meters) {
@@ -162,6 +181,7 @@ function sprintFrame(dt, meters) {
           pace+=" · record!";
         } else pace+=" · +"+(marks[3]-best).toFixed(2)+"s";
       } catch (e) { console.warn("can:daily",e); }
+      enterDaily(marks[3]);
     }
   }
 }
@@ -2024,6 +2044,7 @@ function mountLobby() {
 }
 if (wantsSolo(window.location.search)) rideAlone();
 else mountLobby();
+showDaily();
 window.addEventListener("pagehide", () => {
   partyClient.stop();
   magnaLobby?.destroy();
