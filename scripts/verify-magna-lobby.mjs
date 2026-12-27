@@ -53,6 +53,19 @@ try {
       errors.push(error.message);
       failBrowser(new Error(`[gcr-lobby-proof] ${names[index]} browser error: ${error.message}`));
     });
+    // Keeps the race's own connections, so the proof can cut one, and counts what each receives.
+    await page.addInitScript(() => {
+      const relays = window.__gcrRelays = [];
+      window.WebSocket = class extends WebSocket {
+        constructor(url, protocols) {
+          super(url, protocols);
+          if (!new URL(url).hostname.startsWith("rooms.")) return;
+          this.kinds = {};
+          this.addEventListener("message", ({ data }) => { const kind = JSON.parse(data).event?.kind; if (kind) this.kinds[kind] = (this.kinds[kind] || 0) + 1; });
+          relays.push(this);
+        }
+      };
+    });
     // Read-only HUD instrumentation; the released game behavior is unchanged.
     await page.route("**/src/main.js", async route => {
       const response = await route.fetch();
@@ -115,6 +128,18 @@ try {
   pass("The Halo RIDERS panel sends and renders table chat in both browsers");
   for (const page of pages) await waitGate(page, "racing");
   pass("Both browsers release the start line after the shared countdown");
+  // Each player in turn loses the connection. Both stay racing past the time the room would have been told.
+  for (const [page, name, hears] of [[guest, "guest", "snapshot"], [host, "host", "stick"]]) {
+    await page.evaluate(() => window.__gcrRelays.at(-1).close());
+    await guard(page.waitForFunction(kind => window.__gcrRelays.length === 2 && window.__gcrRelays[1].kinds[kind] > 20, hears));
+    await page.waitForTimeout(9000);
+    for (const each of pages) {
+      const now = await state(each);
+      assert.equal(now.gate, "racing", `The race ended after the ${name} reconnected.`);
+      assert.deepEqual(now.riders, names);
+    }
+    pass(`The ${name} loses the connection, reconnects, and both players keep racing`);
+  }
   // No physical headset is connected. Hardware and successful immersive entry are explicitly unverified.
   for (const page of pages) {
     const failures = await page.evaluate(() => window.__garbageCanRace.errors);

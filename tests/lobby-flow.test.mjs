@@ -242,6 +242,59 @@ test("the relay is game-owned and uses nothing of the handoff but its table and 
   } finally { c.client.stop(); }
 });
 
+const settle = () => new Promise(resolve => setTimeout(resolve, 5));
+function reconnecting(options) {
+  const c = connection();
+  c.client = createPartyClient({ WebSocket: Socket, retryMs: 1, ...options });
+  c.events = [];
+  c.client.onRelay(event => c.events.push(event));
+  return c;
+}
+
+test("a dropped relay reconnects with a new ticket and the rider stays in the race", async () => {
+  const c = reconnecting({ reconnectMs: 1000 });
+  try {
+    await c.client.connect(c.handoff, c.play);
+    const first = Socket.made.at(-1);
+    let refusals = 2;
+    const request = c.play.request;
+    c.play.request = async path => { if (refusals-- > 0) throw new Error("offline"); return request(path); };
+    first.close();
+    assert.equal(c.client.sendStick({ steer: 1 }), false);
+    await new Promise(resolve => setTimeout(resolve, 60));
+    const second = Socket.made.at(-1);
+    assert.notEqual(second, first);
+    assert.deepEqual(second.sent[0], { action: "subscribe" });
+    assert.equal(c.client.sendStick({ steer: 1 }), true);
+    second.fire("message", { data: JSON.stringify({ type: "event", event: { kind: "snapshot" } }) });
+    first.fire("message", { data: JSON.stringify({ type: "event", event: { kind: "stale" } }) });
+    assert.deepEqual(c.events.map(event => event.kind), ["snapshot"]);
+  } finally { c.client.stop(); }
+});
+
+test("a rider the table refuses, or who is away too long, is told once", async () => {
+  for (const [options, error] of [[{ reconnectMs: 1000 }, Object.assign(new Error("closed"), { status: 409 })], [{ reconnectMs: 10 }, new Error("offline")]]) {
+    const c = reconnecting(options);
+    try {
+      await c.client.connect(c.handoff, c.play);
+      c.play.request = async () => { throw error; };
+      Socket.made.at(-1).close();
+      await new Promise(resolve => setTimeout(resolve, 60));
+      assert.deepEqual(c.events.map(event => event.kind), ["transport-error"]);
+    } finally { c.client.stop(); }
+  }
+});
+
+test("leaving on purpose does not reconnect", async () => {
+  const c = reconnecting({ reconnectMs: 1000 });
+  await c.client.connect(c.handoff, c.play);
+  const made = Socket.made.length;
+  c.client.stop();
+  await settle();
+  assert.equal(Socket.made.length, made);
+  assert.deepEqual(c.events, []);
+});
+
 test("a failed relay connection leaves no room", async () => {
   const c = connection();
   c.play.request = async () => { throw new Error("Relay refused"); };
