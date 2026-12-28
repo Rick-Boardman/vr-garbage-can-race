@@ -13,7 +13,7 @@ import { createHotbarIcons } from "./hotbar-icons.js";
 import { RELEASE } from "./release.js";
 import { FOOT_RADIUS, START_S } from "./constants.js";
 import { createGameUi } from "./game-ui.js";
-import { openGameCore } from "./vendor/magna-play/af3d0febf6ec/play-core.js";
+import { openGameCore } from "./vendor/magna-play/6e918087f958/play-core.js";
 import {
   countdownLeft,
   createPartyClient,

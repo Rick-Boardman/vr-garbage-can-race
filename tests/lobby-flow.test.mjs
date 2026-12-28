@@ -9,9 +9,9 @@ import { createPartyClient } from "../src/party.js";
 test("the vendored modules are the exact immutable Magna release", () => {
   for (const [name, sum] of [
     ["play-lobby.js", "2dfe9342080a85834fda1300ccb47eaf2001f4d61193df93d1d1455e51685993"],
-    ["play-core.js", "1de15fe0b1849b07f9dd10e40f0593f89941803790972190723957979968b749"],
+    ["play-core.js", "6dcc9c05e87efe88fb8ce98acdf8fdca229f5baf88ad0878c6c73cc385c26fe4"],
   ]) {
-    const bytes = readFileSync(new URL(`../src/vendor/magna-play/af3d0febf6ec/${name}`, import.meta.url));
+    const bytes = readFileSync(new URL(`../src/vendor/magna-play/6e918087f958/${name}`, import.meta.url));
     assert.equal(createHash("sha256").update(bytes).digest("hex"), sum);
   }
 });
