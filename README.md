@@ -133,7 +133,7 @@ local ignored `.scratchpad/` directory for scoped cleanup if needed.
 
 ### Multiplayer
 
-The front room is Magna's Play lobby, pinned to release `6e918087f958` as
+The front room is Magna's Play lobby, pinned to release `12b2dc14c74f` as
 unmodified bytes under `src/vendor/magna-play/`. It owns names, invitations, tables,
 lobby chat and private game-room history. The game supplies its slug, artwork
 and the rider/can dresser. It keeps the hill simulation, the stick/pose relay and Halo's
