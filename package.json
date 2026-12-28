@@ -18,6 +18,7 @@
     "test": "node --test tests/*.test.mjs",
     "look": "node scripts/look.mjs",
     "look:headset": "node scripts/look-headset.mjs",
+    "look:network": "node scripts/look-network.mjs",
     "check": "node scripts/check-imports.mjs"
   },
   "dependencies": {

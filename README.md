@@ -162,8 +162,16 @@ writes the server's file into Core and its name into `src/server-version.js`; `n
 fails until it has been run. Release Core's room server first (its docs/15 §11), then this
 game. A page with another build than the server's is told to reload.
 
-A rider whose connection drops keeps racing on screen while the game reconnects.
-After 8 seconds away they return to the lobby.
+Each browser guesses its own rider's crashes, hops out and climbs back in, so they show at
+once. When the server still disagrees after 0.7 seconds, its word is taken (`matchFooting` in
+`src/party.js`).
+
+A rider whose connection drops, or goes dead without closing, is reconnected by the game.
+A short gap goes unnoticed. After 1.5 seconds without news their screen says it is
+reconnecting and holds still, because anything drawn would be a guess. The server keeps
+their place, so they can be away for 45 seconds, not counting time the phone sleeps. After
+that they return to the lobby. `scripts/look-network.mjs` races four browsers over bad
+connections to check this.
 
 `config/play-game.json` is the game registration to apply through Magna's
 `POST /api/play/admin/games` on each target site before publishing this version.

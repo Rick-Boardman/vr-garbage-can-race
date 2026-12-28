@@ -195,7 +195,8 @@
         margin: 0;
         pointer-events: none;
         color: #f3ead7;
-        font: 96px/1 system-ui, sans-serif;
+        /* "Reconnecting" fits a phone held upright. */
+        font: min(96px, 14vw)/1 system-ui, sans-serif;
         text-shadow: 0 2px 0 #14110e;
       }
 
