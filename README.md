@@ -144,7 +144,8 @@ hill and waits in a start lane. Desktop reports arrival once the scene and relay
 are ready. A headset must click Enter VR on the hill; arrival waits for the
 renderer to attach the immersive session. Magna publishes one `startsAt` only
 after all remaining seats report in. The HUD shows seated names and countdown;
-the same authorized table chat appears on desktop and in VR. `@rb/arcade/entry`
+the same authorized table chat appears on desktop and in VR. On a screen too narrow
+to show it beside the rider, such as a phone, it starts closed. The CHAT slot, which stands in for NEW at a table, opens and closes it. `@rb/arcade/entry`
 watches the table, reports arrival once and runs the countdown. A failed arrival
 is terminal: the rider gives up the seat and returns to the lobby with the reason.
 A table the server does not run refuses entry.
@@ -206,7 +207,7 @@ Everyone who rides alone gets the same hill until midnight UTC. A signed-in memb
 | W | Tuck. Hold Shift with movement keys for full input. X toggles auto-tuck while riding or auto-walk on foot |
 | S | Brake |
 | V, or 1 / 2 / 3 | First person, just behind, way back |
-| N, or the NEW slot | New hill. The session best remains |
+| N, or the NEW slot when riding alone | New hill. The session best remains |
 | VR controllers | Lower hand steers that way. Both low is faster. Both high leans back and slows down |
 | Phone tilt | Tilt the phone to steer: the right edge down turns right, held flat or upright, portrait or landscape. Tip the top away to go faster, toward you to slow down. Level is straight ahead; the lean you hold at the first reading of each hill is neutral. Tap once to allow motion (iOS asks). Needs https; a refused or missing sensor says so in STATUS and logs `[gcr:tilt]` to the console |
 

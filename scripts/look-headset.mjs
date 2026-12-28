@@ -66,6 +66,8 @@ try {
     // logs its own GL notes. Neither is the session under test.
     if ((message.type() === "error" || message.type() === "warning") && !/GL Driver Message|favicon|Texture marked for update but no image data found/i.test(text)) {
       const where = message.location();
+      // This solo ride has no Magna site behind it, so its lobby and daily board cannot answer.
+      if (where.url.includes("/api/") || text.startsWith("[race:daily]")) return;
       errors.push(`${message.type()}: ${text} (${where.url}:${where.lineNumber})`);
     }
   });

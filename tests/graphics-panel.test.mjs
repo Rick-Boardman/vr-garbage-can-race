@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { extremeRow, nextSettingsPlacement } from "../src/graphics-panel.js";
+import { chatStartsOpen, extremeRow, nextSettingsPlacement } from "../src/graphics-panel.js";
 
 test("the graphics window stays where it was dragged", () => {
   const win = { x: 0, y: 0, w: 200, h: 200, dragging: false, resizing: false };
@@ -51,4 +51,10 @@ test("extreme crashes toggles and is remembered even when the write is refused",
   quiet.onToggle(false);
   assert.equal(quiet.checked(), false);
   assert.deepEqual(writes, [false]);
+});
+
+test("the riders' chat starts closed where it would cover the road", () => {
+  assert.equal(chatStartsOpen(390), false);
+  assert.equal(chatStartsOpen(640), false);
+  assert.equal(chatStartsOpen(1280), true);
 });
