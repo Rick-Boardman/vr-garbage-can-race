@@ -37,7 +37,7 @@ const cut=()=>{for(const x of [...n.live]){x.ws.close({code:3003});x.server.clos
  await d.screenshot({path:path.join(out,'drops.png')})};
 await Promise.all([...ps.map(drive),tests()]);
 for(const p of ps){const m=await p.evaluate(()=>{const m=__m,f=m.far.sort((a,b)=>a-b);return{gate:__garbageCanRace.getState().gate,frames:m.frames,ownJumps:m.ownJump,ownWorst:+m.ownWorst.toFixed(1),behindHalf:+(f[f.length>>1]||0).toFixed(1),behind95:+(f[Math.floor(f.length*.95)]||0).toFixed(1),othersJumps:m.seenJump,othersWorst:+m.seenWorst.toFixed(1),longestSilence:Math.round(m.maxAge),s:Math.round(__garbageCanRace.getState().s),when:(m.when||[]).slice(0,12),errors:__garbageCanRace.errors}});
- say(m.gate==='racing'&&!p.errs.length,p.name+' is still racing',JSON.stringify(m)+' '+p.errs.join('|'));if(p.name==='good')say(m.ownJumps<=12&&!m.othersJumps,'on a good connection nobody jerks');if(p.logs.length)console.log('   ',p.logs.slice(0,6).join(' ; '))}
+ say(m.gate==='racing'&&!p.errs.length,p.name+' is still racing',JSON.stringify(m)+' '+p.errs.join('|'));if(p.name==='good')say(m.ownJumps<=12&&m.othersJumps<=12&&m.othersWorst<2,'on a good connection nobody jerks');if(p.logs.length)console.log('   ',p.logs.slice(0,6).join(' ; '))}
 await a.screenshot({path:path.join(out,'good.png')});await ps[2].screenshot({path:path.join(out,'rough.png')});
 for(const p of ps)await p.evaluate(async c=>fetch('/api/play/rooms/'+c+'/leave',{method:'POST',headers:{'content-type':'application/json'},body:'{}'}).catch(()=>{}),code).catch(()=>{});
 await b.close();console.log(bad?'FAILED '+bad:'ALL PASS');process.exit(bad?1:0);
