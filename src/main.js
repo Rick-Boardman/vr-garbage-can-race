@@ -8,7 +8,7 @@ import { createGameEntry } from "@rb/arcade/entry";
 import { createUsageSession } from "@rb/halo/usage-session";
 
 import { createSound } from "./audio.js";
-import { createGraphicsPanel, nextSettingsPlacement } from "./graphics-panel.js";
+import { createGraphicsPanel, nextSettingsPlacement, CHAT_PLACE, chatStartsOpen } from "./graphics-panel.js";
 import { createHotbarIcons } from "./hotbar-icons.js";
 import { RELEASE } from "./release.js";
 import { FOOT_RADIUS, START_S } from "./constants.js";
@@ -495,7 +495,7 @@ const boot = createSceneHudBootstrap({
 
     onHotbarSlot({ index }) {
       if (index === HOTBAR.camera) cycleView();
-      else if (index === HOTBAR.course) pressNew();
+      else if (index === HOTBAR.course) partyMode ? toggleChat() : pressNew();
       else if (index === HOTBAR.settings) toggleGraphics();
       else if (index === HOTBAR.style) lobby.toggleStyle();
       else if (index === HOTBAR.help) hudSystem?.toggleHelp();
@@ -631,14 +631,18 @@ hudSystem.setHelpOverrideLines([
   "Phone",
   "Tilt the phone to steer. Tip the top away to go faster, toward you to brake.",
   "Tap Tilt to enable motion or center steering. Hold the phone still while centering.",
+  "At a table, tap Chat to talk to the other riders.",
   "Tap the speech bubble to leave feedback.",
 ]);
 hudSystem.setWindowHidden("status", true);
 hudSystem.setWindowHidden("debug", true);
 const hotbarIcons = createHotbarIcons(THREE);
-hudSystem.setHotbarItems([
+// Riders at a table share one hill, so the new-hill slot opens their chat instead.
+const hillSlots = (atTable) => [
   { shortLabel: "CAM", tooltip: "Cycle camera (V)", iconTexture: hotbarIcons.camera, showNumber: false },
-  { shortLabel: "NEW", tooltip: "New hill (N)", iconTexture: hotbarIcons.course, showNumber: false },
+  atTable
+    ? { shortLabel: "CHAT", tooltip: "Chat with the riders", iconTexture: hotbarIcons.chat, showNumber: false }
+    : { shortLabel: "NEW", tooltip: "New hill (N)", iconTexture: hotbarIcons.course, showNumber: false },
   { shortLabel: "GFX", tooltip: "Graphics and sound", iconTexture: hotbarIcons.gear, showNumber: false },
   { shortLabel: "STYLE", tooltip: "Character styling", iconTexture: hotbarIcons.style, showNumber: false },
   { shortLabel: "HELP", tooltip: "How to play", iconTexture: hotbarIcons.help, showNumber: false },
@@ -646,7 +650,9 @@ hudSystem.setHotbarItems([
   { shortLabel: "LOBBY", tooltip: "Lobby", iconTexture: hotbarIcons.lobby, showNumber: false },
   { shortLabel: "FEEDBACK", tooltip: "Feedback and suggestions", iconTexture: hotbarIcons.feedback, showNumber: false },
   ...(isCoarse() ? [{ shortLabel: "TILT", tooltip: "Enable or center tilt steering", iconTexture: hotbarIcons.tilt, showNumber: false }] : []),
-]);
+];
+let slotsAtTable = false;
+hudSystem.setHotbarItems(hillSlots(slotsAtTable));
 // Settings boots off the screen. Opening it here is what put GRAPHICS up
 // before the rider asked for it.
 if (typeof hudSystem.setWindowLines === "function") {
@@ -699,8 +705,13 @@ function placeSettings() {
   if (settingsWanted) {
     settingsMoved = nextSettingsPlacement(win, layoutW, settingsMoved);
   }
+  if (slotsAtTable !== !!partyMode) {
+    slotsAtTable = !!partyMode;
+    hudSystem.setHotbarItems(hillSlots(slotsAtTable));
+  }
   const items = hudSystem.hud?.ui?.data?.hotbarItems;
   if (!Array.isArray(items)) return;
+  if (items[HOTBAR.course]) items[HOTBAR.course].active = slotsAtTable && chatShown();
   if (items[HOTBAR.settings]) items[HOTBAR.settings].active = graphicsOpen();
   if (items[HOTBAR.style]) items[HOTBAR.style].active = lobby.styleOpen();
   if (items[HOTBAR.help]) items[HOTBAR.help].active = helpOpen();
@@ -1267,6 +1278,17 @@ function dropSlot(slot) {
   partyClient.noteSlots(partySlots);
 }
 
+/** The window itself says, because its own X closes it without telling the panel. */
+function chatShown() {
+  return hudSystem?.hud?.ui?.windows?.["race-chat"]?.y > -1000;
+}
+
+function toggleChat() {
+  if (!chatPanel) return;
+  if (chatShown()) chatPanel.close();
+  else chatPanel.open();
+}
+
 function openChat() {
   if (chatPanel || !hudSystem) return;
   chatPanel = createHudChatPanel({
@@ -1275,12 +1297,12 @@ function openChat() {
     transport: tableEntry.transport,
     key: "race-chat",
     title: "RIDERS",
-    x: 448,
+    x: CHAT_PLACE.x,
     y: 16,
-    w: 360,
+    w: CHAT_PLACE.w,
     h: 260,
     composerHeight: 72,
-    open: true,
+    open: chatStartsOpen(hudSystem.hud.layoutW),
   });
   applyHudSkin(["race-chat"]);
   hudSystem.bringToFront("race");

@@ -47,6 +47,13 @@ export function createGraphicsPanel({ THREE, hudSystem, calibration, renderer, n
   });
 }
 
+export const CHAT_PLACE = { x: 448, w: 360 };
+
+/** On a phone the chat would cover the rider and the road, so it waits behind its hotbar button. */
+export function chatStartsOpen(layoutW) {
+  return layoutW >= CHAT_PLACE.x + CHAT_PLACE.w;
+}
+
 // Pin the settings window to the top-right until the rider drags or resizes it.
 // moved is sticky. A later call must not write the corner back over the drop.
 export function nextSettingsPlacement(win, layoutW, moved = false) {

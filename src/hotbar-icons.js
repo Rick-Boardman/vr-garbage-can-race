@@ -18,12 +18,8 @@ export function createHotbarIcons(THREE) {
       ctx.fillStyle = PLATE;
       for (const x of [41, 64, 87]) { ctx.beginPath(); ctx.arc(x, 54, 7, 0, Math.PI*2); ctx.fill(); }
     }),
-    tilt: paint(THREE, ctx => {
-      ctx.fillStyle = INK;
-      ctx.font = "bold 42px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("TILT", 64, 80);
-    }),
+    tilt: paint(THREE, ctx => drawWord(ctx, "TILT")),
+    chat: paint(THREE, ctx => drawWord(ctx, "CHAT")),
     camera: paint(THREE, drawCamera),
     course: paint(THREE, drawCourse),
     gear: paint(THREE, drawGear),
@@ -33,6 +29,13 @@ export function createHotbarIcons(THREE) {
     start: paint(THREE, drawStart),
     leave: paint(THREE, drawLeave),
   };
+}
+
+function drawWord(ctx, word) {
+  ctx.fillStyle = INK;
+  ctx.font = "bold 42px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(word, 64, 80);
 }
 
 function paint(THREE, draw) {
