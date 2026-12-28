@@ -55,7 +55,7 @@ function player({ headset = false, actor = "host", arrive } = {}) {
     createRideState: () => ({ speed: 2 }),
     arrivalReady: false, arrivalRequested: false, gameEntry: 0, heldCode: "", heldStartsAt: "", hills: 0,
     left: "", toldHost: false, opened: null,
-    sawSnapshot: false, latestSnapshot: null, mySlot: 0, hillNote: "", ride: {}, START_S: 36,
+    sawSnapshot: false, shownCutOff: false, latestSnapshot: null, mySlot: 0, hillNote: "", ride: {}, START_S: 36,
     remoteRides: new Map(), shownSnapshot: new Map(), enterVrSupported: headset,
     renderer: { xr: { isPresenting: false } }, deviceFacts: () => ({ headset }),
     createGameEntry,
@@ -247,7 +247,7 @@ test("the relay is game-owned and uses nothing of the handoff but its table and 
 const settle = () => new Promise(resolve => setTimeout(resolve, 5));
 function reconnecting(options) {
   const c = connection();
-  c.client = createPartyClient({ version: "v1", WebSocket: Socket, retryMs: 1, ...options });
+  c.client = createPartyClient({ version: "v1", WebSocket: Socket, retryMs: 1, watchMs: 20, ...options });
   c.events = [];
   c.client.onRelay(event => c.events.push(event));
   return c;
@@ -285,6 +285,53 @@ test("a rider the table refuses, or who is away too long, is told once", async (
       assert.deepEqual(c.events.map(event => event.kind), ["transport-error"]);
     } finally { c.client.stop(); }
   }
+});
+
+const snapshot = { data: JSON.stringify({ type: "event", event: { kind: "snapshot" } }) };
+const after = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+test("a relay that goes dead without closing is opened again, and a quiet one before the race is not", async () => {
+  const c = reconnecting({ reconnectMs: 5000, silenceMs: 40 });
+  try {
+    await c.client.connect(c.handoff, c.play);
+    const first = Socket.made.at(-1);
+    await after(120);
+    assert.equal(Socket.made.at(-1), first);
+    first.fire("message", snapshot);
+    await after(120);
+    const second = Socket.made.at(-1);
+    assert.notEqual(second, first);
+    assert.equal(first.readyState, 3);
+    second.fire("message", snapshot);
+    assert.deepEqual(c.events.map(event => event.kind), ["snapshot", "snapshot"]);
+  } finally { c.client.stop(); }
+});
+
+test("a race that stays silent is given up, once", async () => {
+  const c = reconnecting({ reconnectMs: 60, silenceMs: 10 });
+  try {
+    await c.client.connect(c.handoff, c.play);
+    Socket.made.at(-1).fire("message", snapshot);
+    await after(400);
+    assert.deepEqual(c.events.map(event => event.kind), ["snapshot", "transport-error"]);
+    const made = Socket.made.length;
+    await after(60);
+    assert.equal(Socket.made.length, made);
+  } finally { c.client.stop(); }
+});
+
+test("a try that hangs does not stop the next one", async () => {
+  const c = reconnecting({ reconnectMs: 5000, tryMs: 20 });
+  try {
+    await c.client.connect(c.handoff, c.play);
+    const first = Socket.made.at(-1), request = c.play.request;
+    let hang = true;
+    c.play.request = (path, body) => { if (hang) { hang = false; return new Promise(() => {}); } return request(path, body); };
+    first.close();
+    await after(150);
+    assert.notEqual(Socket.made.at(-1), first);
+    assert.equal(c.client.sendStick({ steer: 1 }), true);
+  } finally { c.client.stop(); }
 });
 
 test("leaving on purpose does not reconnect", async () => {

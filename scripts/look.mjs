@@ -40,7 +40,8 @@ try {
   const logs = [];
   page.on("pageerror", (error) => logs.push(String(error)));
   page.on("console", (message) => {
-    if (message.type() === "error") logs.push(message.text());
+    // The site behind the game (sign-in, today's board) is not on this server.
+    if (message.type() === "error" && !/\/api\//.test(message.location().url)) logs.push(message.text());
   });
   await page.goto(`http://127.0.0.1:${port}/?seed=7&view=close&solo=1`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => globalThis.__garbageCanRace?.ready === true, null, { timeout: 15000 });

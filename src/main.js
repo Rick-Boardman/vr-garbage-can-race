@@ -20,8 +20,8 @@ import {
   applyRiderEase,
   easePose,
   holdAtLine,
-  hostWentSilent,
   lineOffset,
+  matchFooting,
   playBase,
   playSite,
   poseContacts,
@@ -219,6 +219,11 @@ let heldCode = "";
 let sawSnapshot = false;
 let lastSnapshotAt = 0;
 let latestSnapshot = null;
+// Riders whose connection is away. Their place on the hill is kept, and so is their name.
+const awaySlots = new Map();
+// Snapshots come 20 times a second. This long without one, what is drawn is a guess.
+const CUT_OFF_MS = 1500;
+let shownCutOff = false;
 let mySlot = 0;
 let jumpSeq = 0;
 let jumpHeld = false;
@@ -1272,6 +1277,26 @@ function wearLook() {
   if (parent) parent.add(rider.root);
 }
 
+function cutOff() {
+  return gate === "racing" && partyMode === "player" && sawSnapshot && performance.now() - lastSnapshotAt > CUT_OFF_MS;
+}
+
+function noteAway(slot) {
+  const row = partySlots.find((entry) => entry.slot === slot);
+  if (row) awaySlots.set(slot, row);
+  dropSlot(slot);
+}
+
+function noteBack(riders) {
+  if (!awaySlots.size) return;
+  for (const pose of riders || []) {
+    const row = awaySlots.get(slotIndex(pose));
+    if (!row) continue;
+    awaySlots.delete(row.slot);
+    if (!partySlots.some((entry) => entry.slot === row.slot)) rememberSlots([...partySlots, row].sort((a, b) => a.slot - b.slot));
+  }
+}
+
 function dropSlot(slot) {
   if (slot == null) return;
   partySlots = partySlots.filter((row) => row.slot !== slot);
@@ -1320,6 +1345,7 @@ function leaveParty(message, { tellHost = false } = {}) {
   latestSnapshot = null;
   lastSnapshotAt = 0;
   partySlots = [];
+  awaySlots.clear();
   shownSnapshot.clear();
   try {
     if (tellHost) void partyClient.leave().catch(error => {
@@ -1386,7 +1412,7 @@ function backToLobby() {
 
 function paintCountdown() {
   if (gate !== "countdown") {
-    lobby.setCountdown("");
+    lobby.setCountdown(shownCutOff ? "Reconnecting" : "");
     return;
   }
   const left = countdownLeft(heldStartsAt, Date.now());
@@ -1537,6 +1563,7 @@ function onPartyEvent(event) {
     latestSnapshot = event;
     lastSnapshotAt = performance.now();
     sawSnapshot = true;
+    noteBack(event.riders);
     return;
   }
   if (event.kind === "joined") {
@@ -1549,8 +1576,8 @@ function onPartyEvent(event) {
   }
   if (event.kind === "left") {
     const slot = slotFromActor(event.actor);
-    if (slot === mySlot) leaveParty("Left the room.");
-    else dropSlot(slot);
+    // The server says this of a rider whose connection is away; their own page knows better.
+    if (slot !== mySlot) noteAway(slot);
     return;
   }
   if (event.kind === "dropped") {
@@ -1558,12 +1585,6 @@ function onPartyEvent(event) {
     if (slot === mySlot) leaveParty("You were dropped.");
     else dropSlot(slot);
     return;
-  }
-}
-
-function noteHostSilence() {
-  if (gate === "racing" && partyMode === "player" && sawSnapshot && hostWentSilent(lastSnapshotAt, performance.now())) {
-    leaveParty("The race stopped answering.");
   }
 }
 
@@ -1593,9 +1614,9 @@ function remoteBlockers(now) {
 function easeLocalRider(step, now) {
   if (!latestSnapshot || held()) return;
   const mine = (latestSnapshot.riders || []).find((row) => slotIndex(row) === mySlot);
-  if (!mine) return;
+  if (!mine || !matchFooting(ride, mine, now)) return;
   const blockers = remoteBlockers(now);
-  if (ride.eject && mine.ejected) {
+  if (ride.eject) {
     const canEased = easePose(
       { s: ride.eject.canS, offset: ride.eject.canOffset, speed: ride.eject.canSpeed || 0 },
       { s: mine.canS, offset: mine.canOffset, speed: mine.speed },
@@ -1725,7 +1746,11 @@ function tickBody(dt) {
   const step = Math.min(Math.max(dt || 0, 0), 0.05);
   elapsed += step;
   sprintFrame(step,Math.max(0,ride.s-START_S));
-  noteHostSilence();
+  const waiting = cutOff();
+  if (waiting !== shownCutOff) {
+    shownCutOff = waiting;
+    if (gate === "racing") hillNote = waiting ? "Connection lost. Getting you back into the race." : "";
+  }
   const presenting = !!renderer.xr?.isPresenting;
   const ejectedNow = ride.eject;
   const body = ejectedNow
@@ -1764,7 +1789,7 @@ function tickBody(dt) {
     holdAtLine(ride, START_S);
     const stagger = !!partyMode;
     ride.offset = stagger ? lineOffset(mySlot) : 0;
-  } else {
+  } else if (!waiting) {
     for (let index = 0; index < slices; index += 1) {
       stepRide(ride, {
         dt: slice,

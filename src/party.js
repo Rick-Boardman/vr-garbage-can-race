@@ -340,15 +340,43 @@ function segmentHits(s0, offset0, s1, offset1, radius, blocks) {
   return false;
 }
 
-// Snapshots can pause while a headset hitches. The socket closing is still
-// an immediate leave. This is only the backup when the socket stays open.
-export const HOST_SILENCE_MS = 12000;
+// This page guesses a crash, a hop out and a climb back in before the server
+// has said so. Its answer takes a round trip, so a guess stands this long.
+export const FOOTING_MS = 700;
 
-export function hostWentSilent(sinceMs, nowMs, limitMs = HOST_SILENCE_MS) {
-  const since = Number(sinceMs);
-  const now = Number(nowMs);
-  if (!Number.isFinite(since) || !Number.isFinite(now)) return false;
-  return now - since > limitMs;
+// Are the rider here and on the server both in the can, or both out of it?
+// While a guess may still prove right, false: do not pull one towards the
+// other. After that the server's word is taken, whole.
+export function matchFooting(ride, mine, now) {
+  if (!ride || !mine) return false;
+  if (!!ride.eject === !!mine.ejected) {
+    ride.footingSince = null;
+    return true;
+  }
+  ride.footingSince ??= now;
+  if (now - ride.footingSince < FOOTING_MS) return false;
+  ride.footingSince = null;
+  const of = (key) => Number(mine[key]) || 0;
+  ride.latVel = 0;
+  if (mine.ejected) {
+    ride.eject = {
+      canS: of("canS"), canOffset: of("canOffset"), canSpeed: 0, canLat: 0, canHop: of("hop"), canVy: 0, canSpin: of("spin"), canTilt: 0,
+      bodyS: of("bodyS"), bodyOffset: of("bodyOffset"), bodyAlong: 0, bodyLat: 0, bodyHop: 0, bodyVy: 0, bodySpin: 0, bodyRoll: 0,
+      face: of("face"),
+    };
+    ride.s = ride.eject.bodyS;
+    ride.offset = ride.eject.bodyOffset;
+    ride.speed = 0;
+  } else {
+    ride.eject = null;
+    ride.s = of("s");
+    ride.offset = of("offset");
+    ride.speed = of("speed");
+    ride.spin = of("spin");
+    // What this page saw them hit may still be there.
+    ride.invuln = Math.max(ride.invuln || 0, 1);
+  }
+  return true;
 }
 
 export function takeJump(state, stick) {
@@ -431,71 +459,127 @@ function mixAngle(from, to, blend) {
 // fans out on it).
 //
 // A connection that drops during a race is opened again with a new ticket.
-// The room is told only when a rider has been away for 8 seconds, so one who
-// is back by then was never gone. After that the race is over for them.
-export const RECONNECT_MS = 8000;
+// One can also die without closing, as when a phone changes networks: then
+// nothing arrives, and after SILENCE_MS it is opened again all the same. The
+// server keeps a rider's place, so they may be away for RECONNECT_MS. Only
+// time this page was awake counts: a phone that slept for a minute tries again.
+export const RECONNECT_MS = 45000;
+export const SILENCE_MS = 3000;
 const RETRY_MS = 500;
+// A dead network can leave a try hanging for minutes.
+const TRY_MS = 5000;
+const WATCH_MS = 500;
 
-export function createPartyClient({ version = "", WebSocket: Socket = globalThis.WebSocket, reconnectMs = RECONNECT_MS, retryMs = RETRY_MS } = {}) {
+export function createPartyClient({
+  version = "", WebSocket: Socket = globalThis.WebSocket,
+  reconnectMs = RECONNECT_MS, silenceMs = SILENCE_MS, retryMs = RETRY_MS, tryMs = TRY_MS, watchMs = WATCH_MS,
+} = {}) {
   let handoff = null, client = null, room = null, socket = null;
-  let beat = null, retry = null, generation = 0, seq = 0;
+  let beat = null, retry = null, watch = null, generation = 0, tries = 0, seq = 0;
+  // lost: the connection closed. heard: the race has spoken, so silence means something.
+  let lost = false, heard = false, awayMs = 0, quietMs = 0;
   const relayListeners = new Set();
   const emit = event => { for (const listener of relayListeners) listener(event); };
-  function stop() {
-    generation++;
+  function letGo() {
     clearInterval(beat); beat = null;
-    clearTimeout(retry); retry = null;
     const previous = socket; socket = null;
     previous?.close();
+  }
+  function halt() {
+    generation++;
+    clearInterval(watch); watch = null;
+    clearTimeout(retry); retry = null;
+    letGo();
+  }
+  function stop() {
+    halt();
     handoff = null; client = null; room = null;
   }
-  // Resolves when the relay is open. `lost` hears about a close after that.
-  async function open(current, lost) {
+  // Resolves when the relay is open. A newer try, or stop(), makes this one void.
+  async function open(current, mine) {
+    const isVoid = () => current !== generation || mine !== tries;
     const ticket = await client.request(`/rooms/${encodeURIComponent(room.code)}/relay-ticket`, { version });
-    if (current !== generation) return;
+    if (isVoid()) return;
     const relay = new Socket(ticket.url, ["magna-realtime", `magna-ticket.${ticket.ticket}`]);
     socket = relay;
     relay.addEventListener("message", message => {
       if (current !== generation || socket !== relay) return;
       let payload;
       try { payload = JSON.parse(String(message.data)); } catch { return; }
-      if (payload.type === "event" && payload.event?.kind !== "probe") emit(payload.event);
+      if (payload.type !== "event" || payload.event?.kind === "probe") return;
+      if (payload.event?.kind === "snapshot") { heard = true; awayMs = quietMs = 0; }
+      emit(payload.event);
     });
     if (relay.readyState !== 1) await new Promise((resolve, reject) => {
       relay.addEventListener("open", resolve, { once: true });
       relay.addEventListener("error", () => reject(new Error("The race relay could not connect.")), { once: true });
       relay.addEventListener("close", () => reject(new Error("The race relay closed.")), { once: true });
     });
-    if (current !== generation) return;
+    if (isVoid()) return;
     relay.send(JSON.stringify({ action: "subscribe" }));
-    relay.addEventListener("close", () => { if (current === generation && socket === relay) lost(); });
+    relay.addEventListener("close", () => {
+      if (current !== generation || socket !== relay) return;
+      lost = true;
+      reopen(current, "dropped");
+    });
+    lost = false;
+    quietMs = 0;
+    if (!heard) awayMs = 0;
     clearInterval(beat);
     beat = setInterval(() => {
       if (relay.readyState === 1) relay.send(JSON.stringify({ action: "heartbeat" }));
     }, 60000);
   }
-  function reopen(current) {
-    const until = Date.now() + reconnectMs;
-    console.warn("[gcr:party] the race relay dropped; reconnecting");
+  function giveUp(error) {
+    halt();
+    console.error("[gcr:party]", error);
+    emit({ kind: "transport-error", message: "The race relay disconnected. Return to the lobby to rejoin." });
+  }
+  function reopen(current, why) {
+    console.warn(`[gcr:party] the race relay ${why}; reconnecting`);
+    quietMs = 0;
     const attempt = async () => {
       if (current !== generation) return;
-      try { await open(current, () => reopen(current)); }
-      catch (error) {
-        if (current !== generation) return;
-        // The table refused this rider, or the time is up.
-        const refused = error?.status >= 400 && error.status < 500;
-        if (!refused && Date.now() + retryMs < until) { retry = setTimeout(attempt, retryMs); return; }
-        console.error("[gcr:party]", error);
-        emit({ kind: "transport-error", message: "The race relay disconnected. Return to the lobby to rejoin." });
+      const mine = ++tries;
+      letGo();
+      clearTimeout(retry);
+      retry = setTimeout(attempt, tryMs);
+      try {
+        await open(current, mine);
+        if (current === generation && mine === tries) { clearTimeout(retry); retry = null; }
+      } catch (error) {
+        if (current !== generation || mine !== tries) return;
+        // The table refused this rider. Too many tries at once is no refusal.
+        if (error?.status >= 400 && error.status < 500 && error.status !== 429) { giveUp(error); return; }
+        clearTimeout(retry);
+        retry = setTimeout(attempt, retryMs);
       }
     };
     void attempt();
+  }
+  function watchOver(current) {
+    let last = Date.now();
+    clearInterval(watch);
+    watch = setInterval(() => {
+      const now = Date.now(), awake = Math.min(Math.max(0, now - last), watchMs * 2);
+      last = now;
+      if (!lost && !heard) return;
+      awayMs += awake;
+      quietMs += awake;
+      if (awayMs >= reconnectMs) giveUp(new Error("The race could not be reached again."));
+      else if (!lost && !retry && quietMs >= silenceMs) reopen(current, "went silent");
+    }, watchMs);
   }
   async function connect(next, playClient) {
     stop();
     const current = generation;
     handoff = next; client = playClient; room = next.table;
-    try { await open(current, () => reopen(current)); }
+    lost = heard = false;
+    awayMs = quietMs = 0;
+    try {
+      await open(current, ++tries);
+      if (current === generation) watchOver(current);
+    }
     catch (error) {
       if (current === generation) stop();
       throw error;

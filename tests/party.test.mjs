@@ -14,9 +14,9 @@ import {
   applyGuestFace,
   easePose,
   holdAtLine,
-  HOST_SILENCE_MS,
-  hostWentSilent,
+  FOOTING_MS,
   lerpPose,
+  matchFooting,
   playSite,
   poseContacts,
   poseOf,
@@ -793,11 +793,23 @@ test("a Games in Bloom page names its play site", () => {
   assert.equal(playSite("localhost"), "");
 });
 
-test("a four second hitch is not the host leaving", () => {
-  assert.equal(hostWentSilent(1000, 1000 + 4000), false);
-  assert.equal(hostWentSilent(1000, 1000 + HOST_SILENCE_MS), false);
-  assert.equal(hostWentSilent(1000, 1000 + HOST_SILENCE_MS + 1), true);
-  assert.equal(hostWentSilent(Number.NaN, 5000), false);
+test("a guessed crash stands for a round trip, then the server's word is taken whole", () => {
+  const inCan = { s: 90, offset: 1, speed: 9, spin: 2, ejected: false };
+  const ride = { s: 80, offset: 0, speed: 0, eject: { canS: 82, bodyS: 80 }, invuln: 0 };
+  assert.equal(matchFooting(ride, inCan, 1000), false);
+  assert.equal(matchFooting(ride, inCan, 1000 + FOOTING_MS - 1), false);
+  assert.equal(ride.s, 80);
+  assert.equal(matchFooting(ride, inCan, 1000 + FOOTING_MS), true);
+  assert.equal(ride.eject, null);
+  assert.deepEqual([ride.s, ride.offset, ride.speed], [90, 1, 9]);
+
+  const out = { s: 70, ejected: true, canS: 75, canOffset: 2, bodyS: 70, bodyOffset: -1, spin: 1, hop: 0, face: 0.5 };
+  matchFooting(ride, out, 5000);
+  // The server agreed after all: the next disagreement starts a clock of its own.
+  assert.equal(matchFooting(ride, inCan, 5100), true);
+  assert.equal(matchFooting(ride, out, 5000 + FOOTING_MS), false);
+  assert.equal(matchFooting(ride, out, 5000 + 2 * FOOTING_MS), true);
+  assert.deepEqual([ride.eject.canS, ride.eject.bodyS, ride.eject.face, ride.s, ride.offset], [75, 70, 0.5, 70, -1]);
 });
 
 test("six riders and the fleet fit in one relay packet", () => {
